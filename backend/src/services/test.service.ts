@@ -8,8 +8,8 @@ import {
   getHardcodeData,
   getInvoiceProductPrice,
   HttpError,
+  INVENTORY_CATEGORY_BY_NAME,
   INVENTORY_CATEGORY_NAMES,
-
   toMinor,
 } from '@/utils'
 
@@ -165,6 +165,7 @@ async function addProductCategories() {
     .lean()
     .exec()
 
+  const inventoryCategoryIds = new Set<string>(Object.values(INVENTORY_CATEGORY_BY_NAME))
   const ops: Parameters<typeof ProductRepository.bulkWrite>[0] = []
   let matched = 0
   let unmatched = 0
@@ -219,13 +220,15 @@ async function addProductCategories() {
     }
 
     const current = product.categoryIds ?? []
-    if (current.includes(explained.categoryId))
+    const kept = current.filter(id => !inventoryCategoryIds.has(id))
+    const currentInventory = current.filter(id => inventoryCategoryIds.has(id))
+    if (currentInventory.length === 1 && currentInventory[0] === explained.categoryId)
       continue
 
     ops.push({
       updateOne: {
         filter: { _id: product._id },
-        update: { $addToSet: { categoryIds: explained.categoryId } },
+        update: { $set: { categoryIds: [...kept, explained.categoryId] } },
       },
     })
   }
