@@ -15,6 +15,9 @@ import { useProductPropertyQuery } from '@/api/hooks'
 import { ColumnVisibilityMenu, ImageGallery, TablePagination } from '@/components'
 import { makeProductPropertyColumns } from '@/components/ProductSelectedTableNew/columns'
 import { Badge, Button, Input, Separator, Skeleton, Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui'
+import { useAuthContext } from '@/contexts'
+import { formatMinor } from '@/utils/helpers'
+import { hasPermission } from '@/utils/helpers/permission'
 import { useLocale } from '@/utils/hooks'
 import { cn } from '@/utils/lib/utils'
 
@@ -86,6 +89,7 @@ function useCountingColumns({
   readOnly: boolean
 }) {
   const { t, language } = useLocale()
+  const { permissions } = useAuthContext()
   const { productProperties } = useProductPropertyQuery({
     filters: { active: [true], language, showInTable: true },
     pagination: { full: true },
@@ -207,6 +211,48 @@ function useCountingColumns({
         productProperties,
         defaultVisible: true,
       }),
+      columnHelper.display({
+        id: 'price',
+        size: 120,
+        meta: {
+          title: t('page.create-inventory.table.price'),
+          defaultVisible: true,
+        },
+        header: () => t('page.create-inventory.table.price'),
+        cell: ({ row }) => {
+          const product = row.original.product
+          if (product?.minorPrice == null || !product.currency)
+            return <span className="text-muted-foreground">—</span>
+          return (
+            <span>
+              {`${formatMinor(product.minorPrice, product.currency.scale)} ${product.currency.symbols?.[language] ?? ''}`}
+            </span>
+          )
+        },
+      }),
+      ...(hasPermission(permissions, 'product.purchasePrice')
+        ? [
+            columnHelper.display({
+              id: 'purchasePrice',
+              size: 140,
+              meta: {
+                title: t('page.create-inventory.table.purchasePrice'),
+                defaultVisible: true,
+              },
+              header: () => t('page.create-inventory.table.purchasePrice'),
+              cell: ({ row }) => {
+                const product = row.original.product
+                if (product?.minorPurchasePrice == null || !product.purchaseCurrency)
+                  return <span className="text-muted-foreground">—</span>
+                return (
+                  <span>
+                    {`${formatMinor(product.minorPurchasePrice, product.purchaseCurrency.scale)} ${product.purchaseCurrency.symbols?.[language] ?? ''}`}
+                  </span>
+                )
+              },
+            }),
+          ]
+        : []),
       columnHelper.accessor('lineQuantity', {
         id: 'lineQuantity',
         size: 120,
@@ -307,7 +353,7 @@ function useCountingColumns({
         },
       }),
     ]
-  }, [disabled, language, onQuantityChange, productProperties, readOnly, t])
+  }, [disabled, language, onQuantityChange, permissions, productProperties, readOnly, t])
 }
 
 export function CountingTable({

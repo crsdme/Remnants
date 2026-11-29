@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { dateRangeSchema, idSchema, idSchemaOptional, languageStringSchema, paginationSchema, responseItemSchema, responseListSchema, responseSchema, sorterParamsSchema } from './common'
+import { dateRangeSchema, idSchema, idSchemaOptional, languageStringSchema, minorSchema, paginationSchema, responseItemSchema, responseListSchema, responseSchema, sorterParamsSchema } from './common'
 import { productSchemaPopulated } from './product.schema'
 
 export const inventoryStatusSchema = z.enum(['draft', 'confirmed', 'cancelled'])
@@ -54,6 +54,20 @@ export const inventoryItemProductSchema = z.object({
     names: languageStringSchema,
     color: z.string().optional(),
   }).nullable().optional(),
+  minorPrice: minorSchema.optional(),
+  currency: z.object({
+    id: idSchema,
+    names: languageStringSchema,
+    symbols: languageStringSchema,
+    scale: z.number(),
+  }).optional(),
+  minorPurchasePrice: minorSchema.optional(),
+  purchaseCurrency: z.object({
+    id: idSchema,
+    names: languageStringSchema,
+    symbols: languageStringSchema,
+    scale: z.number(),
+  }).optional(),
   productProperties: z.array(z.object({
     id: idSchema,
     options: z.array(z.object({

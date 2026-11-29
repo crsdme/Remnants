@@ -1956,6 +1956,8 @@
   "page.create-inventory.table.seq": "№",
   "page.create-inventory.table.barcodes": "Штрихкоды",
   "page.create-inventory.table.stockStatus": "Статус остатка",
+  "page.create-inventory.table.price": "Цена",
+  "page.create-inventory.table.purchasePrice": "Цена закупки",
   "page.create-inventory.table.book": "По учёту",
   "page.create-inventory.table.counted": "Факт",
   "page.create-inventory.table.status": "Статус",

@@ -1785,6 +1785,8 @@
   "page.create-inventory.table.seq": "№",
   "page.create-inventory.table.barcodes": "Штрихкоди",
   "page.create-inventory.table.stockStatus": "Статус залишку",
+  "page.create-inventory.table.price": "Ціна",
+  "page.create-inventory.table.purchasePrice": "Ціна закупівлі",
   "page.create-inventory.table.book": "За обліком",
   "page.create-inventory.table.counted": "Факт",
   "page.create-inventory.table.status": "Статус",

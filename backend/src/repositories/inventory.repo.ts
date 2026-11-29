@@ -189,6 +189,22 @@ export async function listItems({ payload }: { payload: GetInventoryItemsRepoPay
           },
           {
             $lookup: {
+              from: 'currencies',
+              localField: 'currencyId',
+              foreignField: '_id',
+              as: 'currency',
+            },
+          },
+          {
+            $lookup: {
+              from: 'currencies',
+              localField: 'purchaseCurrencyId',
+              foreignField: '_id',
+              as: 'purchaseCurrency',
+            },
+          },
+          {
+            $lookup: {
               from: 'barcodes',
               localField: 'barcodeIds',
               foreignField: '_id',
@@ -267,6 +283,43 @@ export async function listItems({ payload }: { payload: GetInventoryItemsRepoPay
                     symbols: { $arrayElemAt: ['$unit.symbols', 0] },
                   },
                   '$$REMOVE',
+                ],
+              },
+              minorPrice: 1,
+              currency: {
+                $cond: [
+                  { $gt: [{ $size: '$currency' }, 0] },
+                  {
+                    id: { $arrayElemAt: ['$currency._id', 0] },
+                    names: { $arrayElemAt: ['$currency.names', 0] },
+                    symbols: { $arrayElemAt: ['$currency.symbols', 0] },
+                    scale: { $arrayElemAt: ['$currency.scale', 0] },
+                  },
+                  '$$REMOVE',
+                ],
+              },
+              minorPurchasePrice: 1,
+              purchaseCurrency: {
+                $cond: [
+                  { $gt: [{ $size: '$purchaseCurrency' }, 0] },
+                  {
+                    id: { $arrayElemAt: ['$purchaseCurrency._id', 0] },
+                    names: { $arrayElemAt: ['$purchaseCurrency.names', 0] },
+                    symbols: { $arrayElemAt: ['$purchaseCurrency.symbols', 0] },
+                    scale: { $arrayElemAt: ['$purchaseCurrency.scale', 0] },
+                  },
+                  {
+                    $cond: [
+                      { $gt: [{ $size: '$currency' }, 0] },
+                      {
+                        id: { $arrayElemAt: ['$currency._id', 0] },
+                        names: { $arrayElemAt: ['$currency.names', 0] },
+                        symbols: { $arrayElemAt: ['$currency.symbols', 0] },
+                        scale: { $arrayElemAt: ['$currency.scale', 0] },
+                      },
+                      '$$REMOVE',
+                    ],
+                  },
                 ],
               },
               barcodes: {

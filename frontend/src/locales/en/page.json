@@ -1956,6 +1956,8 @@
   "page.create-inventory.table.seq": "No.",
   "page.create-inventory.table.barcodes": "Barcodes",
   "page.create-inventory.table.stockStatus": "Stock status",
+  "page.create-inventory.table.price": "Price",
+  "page.create-inventory.table.purchasePrice": "Purchase price",
   "page.create-inventory.table.book": "Book",
   "page.create-inventory.table.counted": "Counted",
   "page.create-inventory.table.status": "Status",

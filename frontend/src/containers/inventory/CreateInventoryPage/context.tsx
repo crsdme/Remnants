@@ -10,6 +10,7 @@ import type { AxiosResponse } from 'axios'
 import type { ReactNode } from 'react'
 import type { FieldErrors, Resolver, UseFormReturn } from 'react-hook-form'
 
+import { toMinorType } from '@remnant/shared'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
@@ -28,6 +29,7 @@ import {
   useInventoryUpsertItem,
 } from '@/api/hooks'
 import { useInventoryScanOptions } from '@/api/hooks/inventory/useInventoryScanOptions'
+import { toMinor } from '@/utils/helpers'
 import { useDebounceCallback, useDebounceValue, useLocale } from '@/utils/hooks'
 
 export interface CreateInventoryFormValues {
@@ -552,6 +554,14 @@ export function CreateInventoryProvider({ children }: { children: ReactNode }) {
           images: product.images ?? [],
           stockStatus: null,
           productProperties: product.productProperties ?? [],
+          minorPrice: product.currency
+            ? toMinorType(toMinor(product.price ?? 0, product.currency.scale))
+            : undefined,
+          currency: product.currency,
+          minorPurchasePrice: (product.purchaseCurrency ?? product.currency) && product.purchasePrice != null
+            ? toMinorType(toMinor(product.purchasePrice, (product.purchaseCurrency ?? product.currency)!.scale))
+            : undefined,
+          purchaseCurrency: product.purchaseCurrency ?? product.currency,
         },
       })
       toast.success(t('page.create-inventory.scan.success'), {
