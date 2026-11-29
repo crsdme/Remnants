@@ -196,6 +196,50 @@ export async function listItems({ payload }: { payload: GetInventoryItemsRepoPay
             },
           },
           {
+            $lookup: {
+              from: 'product-properties',
+              localField: 'productProperties._id',
+              foreignField: '_id',
+              as: 'productPropertiesData',
+            },
+          },
+          {
+            $addFields: {
+              productPropertyOptionIds: {
+                $reduce: {
+                  input: { $ifNull: ['$productProperties', []] },
+                  initialValue: [],
+                  in: {
+                    $setUnion: [
+                      '$$value',
+                      {
+                        $filter: {
+                          input: {
+                            $cond: [
+                              { $isArray: '$$this.value' },
+                              '$$this.value',
+                              [{ $ifNull: ['$$this.value', null] }],
+                            ],
+                          },
+                          as: 'optionId',
+                          cond: { $ne: ['$$optionId', null] },
+                        },
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          },
+          {
+            $lookup: {
+              from: 'product-property-options',
+              localField: 'productPropertyOptionIds',
+              foreignField: '_id',
+              as: 'productPropertyOptions',
+            },
+          },
+          {
             $project: {
               _id: 0,
               id: '$_id',
@@ -232,6 +276,71 @@ export async function listItems({ payload }: { payload: GetInventoryItemsRepoPay
                   in: {
                     id: '$$barcode._id',
                     code: '$$barcode.code',
+                  },
+                },
+              },
+              productProperties: {
+                $map: {
+                  input: { $ifNull: ['$productProperties', []] },
+                  as: 'prop',
+                  in: {
+                    $let: {
+                      vars: {
+                        propData: {
+                          $arrayElemAt: [
+                            {
+                              $filter: {
+                                input: '$productPropertiesData',
+                                as: 'data',
+                                cond: { $eq: ['$$data._id', '$$prop._id'] },
+                              },
+                            },
+                            0,
+                          ],
+                        },
+                        propValueIds: {
+                          $filter: {
+                            input: {
+                              $cond: [
+                                { $isArray: '$$prop.value' },
+                                '$$prop.value',
+                                [{ $ifNull: ['$$prop.value', null] }],
+                              ],
+                            },
+                            as: 'valueId',
+                            cond: { $ne: ['$$valueId', null] },
+                          },
+                        },
+                      },
+                      in: {
+                        id: '$$prop._id',
+                        value: '$$prop.value',
+                        data: {
+                          names: '$$propData.names',
+                          symbols: '$$propData.symbols',
+                          type: '$$propData.type',
+                          isRequired: '$$propData.isRequired',
+                          showInTable: '$$propData.showInTable',
+                        },
+                        options: {
+                          $map: {
+                            input: {
+                              $filter: {
+                                input: '$productPropertyOptions',
+                                as: 'option',
+                                cond: { $in: ['$$option._id', '$$propValueIds'] },
+                              },
+                            },
+                            as: 'option',
+                            in: {
+                              id: '$$option._id',
+                              names: '$$option.names',
+                              color: '$$option.color',
+                            },
+                          },
+                        },
+                      },
+                    },
                   },
                 },
               },

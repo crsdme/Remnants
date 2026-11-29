@@ -11,14 +11,17 @@ import {
   X,
 } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useState } from 'react'
+import { useProductPropertyQuery } from '@/api/hooks'
 import { ColumnVisibilityMenu, ImageGallery, TablePagination } from '@/components'
-import { Badge, Button, Input, Separator, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui'
+import { makeProductPropertyColumns } from '@/components/ProductSelectedTableNew/columns'
+import { Badge, Button, Input, Separator, Skeleton, Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui'
 import { useLocale } from '@/utils/hooks'
 import { cn } from '@/utils/lib/utils'
 
 export type InventoryCountingRow = InventoryItemDTO & {
   lineQuantity: number
   receivedQuantity: number
+  productProperties: NonNullable<InventoryItemDTO['product']>['productProperties']
 }
 
 const sortIcons = { asc: ArrowUp, desc: ArrowDown }
@@ -83,6 +86,10 @@ function useCountingColumns({
   readOnly: boolean
 }) {
   const { t, language } = useLocale()
+  const { productProperties } = useProductPropertyQuery({
+    filters: { active: [true], language, showInTable: true },
+    pagination: { full: true },
+  })
 
   return useMemo(() => {
     function sortHeader(column: Column<InventoryCountingRow, unknown>, label: string) {
@@ -194,6 +201,12 @@ function useCountingColumns({
           )
         },
       }),
+      ...makeProductPropertyColumns(columnHelper, {
+        t,
+        language,
+        productProperties,
+        defaultVisible: true,
+      }),
       columnHelper.accessor('lineQuantity', {
         id: 'lineQuantity',
         size: 120,
@@ -294,7 +307,7 @@ function useCountingColumns({
         },
       }),
     ]
-  }, [disabled, language, onQuantityChange, readOnly, t])
+  }, [disabled, language, onQuantityChange, productProperties, readOnly, t])
 }
 
 export function CountingTable({
@@ -316,6 +329,7 @@ export function CountingTable({
       ...item,
       lineQuantity: item.quantity,
       receivedQuantity: item.counted ? (item.receivedQuantity ?? 0) : 0,
+      productProperties: item.product?.productProperties ?? [],
     }))
   }, [items])
 
@@ -350,6 +364,28 @@ export function CountingTable({
       </TableRow>
     </Fragment>
   )
+
+  const renderTableFooter = () => {
+    const footerGroups = table.getFooterGroups()
+    const hasContent = footerGroups.some(group =>
+      group.headers.some(header => !!header.column.columnDef.footer),
+    )
+    if (!hasContent)
+      return null
+
+    return footerGroups.map(footerGroup => (
+      <TableRow key={footerGroup.id}>
+        {footerGroup.headers.map(footerHeader => (
+          <TableCell
+            key={footerHeader.id}
+            className="font-semibold text-right align-top"
+          >
+            {flexRender(footerHeader.column.columnDef.footer, footerHeader.getContext())}
+          </TableCell>
+        ))}
+      </TableRow>
+    ))
+  }
 
   return (
     <div className="space-y-2">
@@ -395,6 +431,7 @@ export function CountingTable({
                     </TableRow>
                   )}
           </TableBody>
+          <TableFooter>{renderTableFooter()}</TableFooter>
         </Table>
       </div>
       <TablePagination

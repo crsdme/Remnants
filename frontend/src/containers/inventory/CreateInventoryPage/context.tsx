@@ -551,6 +551,7 @@ export function CreateInventoryProvider({ children }: { children: ReactNode }) {
           unit: product.unit,
           images: product.images ?? [],
           stockStatus: null,
+          productProperties: product.productProperties ?? [],
         },
       })
       toast.success(t('page.create-inventory.scan.success'), {

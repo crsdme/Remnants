@@ -224,12 +224,28 @@ export function makeUnitColumn<TData extends BaseProductRow>(
   )
 }
 
+type RowProductProperty = {
+  id: string
+  value?: unknown
+  options?: Array<{ id: string, names?: Partial<Record<string, string>>, color?: string }>
+  data?: { type?: string, symbols?: Partial<Record<string, string>> }
+}
+
+function getRowProductProperties(row: unknown): RowProductProperty[] {
+  const original = row as {
+    productProperties?: RowProductProperty[]
+    product?: { productProperties?: RowProductProperty[] }
+  }
+  return original.productProperties ?? original.product?.productProperties ?? []
+}
+
 export function makeProductPropertyColumns<TData extends BaseProductRow>(
   columnHelper: ColumnHelper<TData>,
   {
     t,
     language,
     productProperties,
+    defaultVisible = false,
   }: {
     t: (key: string) => string
     language: string
@@ -237,6 +253,7 @@ export function makeProductPropertyColumns<TData extends BaseProductRow>(
       id: string
       names: Partial<Record<string, string>>
     }>
+    defaultVisible?: boolean
   },
 ) {
   return productProperties.map(property => columnHelper.display({
@@ -244,25 +261,22 @@ export function makeProductPropertyColumns<TData extends BaseProductRow>(
     size: 150,
     meta: {
       title: property.names[language] ?? property.names.en ?? t('component.productTable.table.productProperties'),
-      defaultVisible: false,
+      defaultVisible,
     },
     header: () => property.names[language] ?? property.names.en ?? '',
     cell: ({ row }) => {
-      const productProperty = (row.original as {
-        productProperties?: Array<{
-          id: string
-          value?: unknown
-          options?: Array<{ id: string, names?: Partial<Record<string, string>>, color?: string }>
-          data?: { type?: string, symbols?: Partial<Record<string, string>> }
-        }>
-      }).productProperties?.find(item => item.id === property.id)
+      const productProperty = getRowProductProperties(row.original).find(item => item.id === property.id)
 
       if (!productProperty)
         return '—'
 
       const propertyType = productProperty.data?.type
       if (propertyType === 'boolean')
-        return t(`table.yesno.${Boolean(productProperty.value)}`)
+        return (
+          <Badge variant={productProperty.value ? 'success' : 'destructive'}>
+            {t(`table.yesno.${Boolean(productProperty.value)}`)}
+          </Badge>
+        )
 
       if (propertyType === 'select' || propertyType === 'multiSelect' || propertyType === 'color') {
         if (!productProperty.options?.length)
@@ -271,6 +285,9 @@ export function makeProductPropertyColumns<TData extends BaseProductRow>(
           <div className="flex flex-wrap gap-1">
             {productProperty.options.map(option => (
               <Badge key={option.id} variant="outline">
+                {propertyType === 'color' && option.color
+                  ? <div className="w-2 h-2 rounded-full" style={{ backgroundColor: option.color }} />
+                  : null}
                 {option.names?.[language] ?? option.names?.en ?? option.id}
               </Badge>
             ))}
@@ -282,6 +299,85 @@ export function makeProductPropertyColumns<TData extends BaseProductRow>(
       const valueText = rawValue == null || typeof rawValue === 'object' ? '' : String(rawValue)
       const symbol = productProperty.data?.symbols?.[language] ?? ''
       return `${valueText} ${symbol}`.trim() || '—'
+    },
+    footer: ({ table }) => {
+      const values = table.getRowModel().rows
+        .map(r => getRowProductProperties(r.original).find(p => p.id === property.id))
+        .filter((v): v is RowProductProperty => Boolean(v))
+
+      if (!values.length)
+        return null
+
+      const type = values[0].data?.type
+
+      if (type === 'number') {
+        let sum = 0
+        let unitSymbol: string | undefined
+        for (const v of values) {
+          const num = typeof v.value === 'number' ? v.value : Number(v.value)
+          if (!Number.isNaN(num))
+            sum += num
+          unitSymbol ??= v.data?.symbols?.[language]
+        }
+        return (
+          <div className="flex flex-wrap gap-2">
+            <Badge>{`${sum} ${unitSymbol || ''}`}</Badge>
+          </div>
+        )
+      }
+
+      if (type === 'boolean') {
+        let trueCount = 0
+        let falseCount = 0
+        for (const v of values) {
+          if (v.value === true)
+            trueCount++
+          else if (v.value === false)
+            falseCount++
+        }
+        if (!trueCount && !falseCount)
+          return null
+        return (
+          <div className="flex flex-wrap gap-2 justify-end text-xs leading-tight">
+            {trueCount > 0 && <Badge variant="success">{`${t('table.yesno.true')} ${trueCount}`}</Badge>}
+            {falseCount > 0 && <Badge variant="destructive">{`${t('table.yesno.false')} ${falseCount}`}</Badge>}
+          </div>
+        )
+      }
+
+      if (type === 'select' || type === 'multiSelect' || type === 'color') {
+        const optionMap = new Map<string, { count: number, label: string, color?: string }>()
+        for (const v of values) {
+          for (const opt of v.options || []) {
+            const prev = optionMap.get(opt.id)
+            if (prev) {
+              prev.count += 1
+            }
+            else {
+              optionMap.set(opt.id, {
+                count: 1,
+                label: opt.names?.[language] ?? opt.names?.en ?? opt.id,
+                color: opt.color,
+              })
+            }
+          }
+        }
+        if (!optionMap.size)
+          return null
+        return (
+          <div className="flex flex-wrap gap-2 justify-end text-xs leading-tight">
+            {Array.from(optionMap.entries()).map(([id, { count, label, color }]) => (
+              <Badge key={id} className="flex items-center gap-2">
+                {type === 'color' && <div className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} />}
+                <span>{label}</span>
+                <span>{count}</span>
+              </Badge>
+            ))}
+          </div>
+        )
+      }
+
+      return null
     },
   }))
 }

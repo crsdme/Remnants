@@ -54,6 +54,22 @@ export const inventoryItemProductSchema = z.object({
     names: languageStringSchema,
     color: z.string().optional(),
   }).nullable().optional(),
+  productProperties: z.array(z.object({
+    id: idSchema,
+    options: z.array(z.object({
+      id: idSchema,
+      names: languageStringSchema,
+      color: z.string().optional(),
+    })).default([]),
+    value: z.unknown(),
+    data: z.object({
+      type: z.string(),
+      names: languageStringSchema,
+      showInTable: z.boolean(),
+      isRequired: z.boolean(),
+      symbols: languageStringSchema.optional(),
+    }),
+  })).default([]),
 })
 export type InventoryItemProductDTO = z.output<typeof inventoryItemProductSchema>
 
