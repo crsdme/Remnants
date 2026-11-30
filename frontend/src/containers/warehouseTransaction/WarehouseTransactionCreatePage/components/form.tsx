@@ -3,7 +3,7 @@ import { ClipboardList, FileText, Package, Plus, ShoppingCart } from 'lucide-rea
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useFieldArray, useWatch } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
-import { useWarehouseOptions } from '@/api/hooks'
+import { useBarcodeOptions, useWarehouseOptions } from '@/api/hooks'
 import { ProductSelectedTable, ProductTable } from '@/components'
 import { AsyncSelectNew } from '@/components/AsyncSelectNew'
 import {
@@ -25,7 +25,7 @@ import {
 } from '@/components/ui'
 import { useAuthContext } from '@/contexts'
 import { hasPermission } from '@/utils/helpers/permission'
-import { useEntityIdsWithCapability, useLocale } from '@/utils/hooks'
+import { useBarcodeScanned, useEntityIdsWithCapability, useLocale } from '@/utils/hooks'
 import { useWarehouseTransactionContext } from '../context'
 
 const WAREHOUSE_TRANSACTION_CREATE_FORM_ID = 'warehouse-transaction-create-form'
@@ -86,8 +86,18 @@ export function WarehouseTransactionForm() {
     }
   }
 
-  const removeProduct = (product: { id: string }) => {
-    const index = form.getValues('products').findIndex(p => p.id === product.id)
+  const loadBarcodeOptions = useBarcodeOptions()
+  useBarcodeScanned(async (barcode: string) => {
+    const items = await loadBarcodeOptions({ query: barcode })
+    const products = items[0]?.products
+    if (!products?.length)
+      return
+    for (const product of products)
+      addProduct(product, product.unitsPerScan ?? 1)
+  })
+
+  const removeProduct = (productId: string) => {
+    const index = form.getValues('products').findIndex(p => p.id === productId)
     if (index !== -1)
       productsField.remove(index)
   }

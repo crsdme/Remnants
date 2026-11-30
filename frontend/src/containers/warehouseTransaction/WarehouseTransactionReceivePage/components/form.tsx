@@ -3,7 +3,7 @@ import { ClipboardList, FileText, Package, ShoppingCart } from 'lucide-react'
 import { useCallback } from 'react'
 import { useFieldArray, useWatch } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
-import { useWarehouseOptions } from '@/api/hooks'
+import { useBarcodeOptions, useWarehouseOptions } from '@/api/hooks'
 import { ProductSelectedTable } from '@/components'
 import { AsyncSelectNew } from '@/components/AsyncSelectNew'
 import { formatQuantitiesByUnit } from '@/components/ProductSelectedTableNew/columns'
@@ -24,7 +24,7 @@ import {
   Separator,
   Switch,
 } from '@/components/ui'
-import { useEntityIdsWithCapability, useLocale } from '@/utils/hooks'
+import { useBarcodeScanned, useEntityIdsWithCapability, useLocale } from '@/utils/hooks'
 import { useWarehouseTransactionContext } from '../context'
 
 const WAREHOUSE_TRANSACTION_RECEIVE_FORM_ID = 'warehouse-transaction-receive-form'
@@ -67,6 +67,27 @@ export function WarehouseTransactionForm() {
 
     productsField.update(index, updated)
   }
+
+  const loadBarcodeOptions = useBarcodeOptions()
+  useBarcodeScanned(async (barcode: string) => {
+    if (isViewMode)
+      return
+    const items = await loadBarcodeOptions({ query: barcode })
+    const scanned = items[0]?.products
+    if (!scanned?.length)
+      return
+    for (const product of scanned) {
+      const selected = form.getValues('products')
+      const index = selected.findIndex(p => p.id === product.id)
+      if (index === -1)
+        continue
+      const current = selected[index]
+      productsField.update(index, {
+        ...current,
+        receivedQuantity: Math.max(0, Number(current.receivedQuantity) || 0) + (product.unitsPerScan ?? 1),
+      })
+    }
+  })
 
   const loadWarehouseOptions = useWarehouseOptions()
   const receiveWarehouseIds = useEntityIdsWithCapability('warehouses', 'receive')

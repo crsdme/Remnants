@@ -71,7 +71,7 @@ export async function scanBarcodeToDraft(
   next: NextFunction,
 ) {
   try {
-    const serviceResponse = await WarehouseTransactionService.scanBarcodeToDraft({ payload: req.validated.body })
+    const serviceResponse = await WarehouseTransactionService.scanBarcodeToDraft({ payload: req.validated.query })
 
     res.status(200).json(serviceResponse)
   }
