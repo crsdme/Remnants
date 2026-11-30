@@ -209,6 +209,7 @@ export const INVENTORY_CATEGORY_BY_NAME = {
   'Slavic 60-69': '030ad34c-7a2e-4814-b9bc-cb99d0d75590',
   'Slavic 70-79': '56c68e22-5fa0-4288-b67a-fd4f60db9825',
   'Slavic 80-110': 'd5f32105-75c5-496b-bc0b-a59710d2ea07',
+  'Slavic Curly': '49e953d8-1a0e-4f8c-9aef-972376723f0b',
   'Raw 20-49': '33bd7a4f-8010-4579-9af6-faeb67898d66',
   'Raw 50-59': '46855059-0551-4f93-9792-e79db4c9e5b5',
   'Raw 60-69': '9c219c44-4c6d-4e69-a95a-b78db1017ac8',
@@ -405,6 +406,8 @@ export function explainInventoryCategory(input: {
       return { categoryId: INVENTORY_CATEGORY_BY_NAME['Silky Curly'], reason: 'matched' }
     if (types.includes(hairTypes.BROWN))
       return { categoryId: INVENTORY_CATEGORY_BY_NAME['Brown Curly'], reason: 'matched' }
+    if (types.includes(hairTypes.SLAVIC))
+      return { categoryId: INVENTORY_CATEGORY_BY_NAME['Slavic Curly'], reason: 'matched' }
     return { categoryId: INVENTORY_CATEGORY_BY_NAME['Raw Curly'], reason: 'matched' }
   }
 
