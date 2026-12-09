@@ -52,7 +52,7 @@ import {
   parseGetProductPropertyOptions,
   parseGetUnits,
 } from '@/types/'
-import { getDifferenceDeep, getEntityIdsWithCapabilityForUser, HttpError, toAuditSnapshot, withTransaction } from '@/utils'
+import { decodeUploadFilename, getDifferenceDeep, getEntityIdsWithCapabilityForUser, HttpError, toAuditSnapshot, withTransaction } from '@/utils'
 import logger from '@/utils/logger'
 import { toMinor } from '@/utils/money'
 import {
@@ -150,7 +150,7 @@ export async function create({ payload, uploadedImages, user }: { payload: Creat
 
   const parsedUploadedImages = uploadedImages.map(image => ({
     filename: image.filename,
-    name: Buffer.from(image.originalname, 'latin1').toString('utf8').slice(0, 40),
+    name: decodeUploadFilename(image.originalname),
     type: image.mimetype,
     path: image.path,
   }))
@@ -250,7 +250,7 @@ export async function edit({ payload, uploadedImages, user }: { payload: EditPro
         id: image,
         path: uploadedImages[index].path,
         filename: uploadedImages[index].filename,
-        name: Buffer.from(uploadedImages[index].originalname, 'latin1').toString('utf8').slice(0, 40),
+        name: decodeUploadFilename(uploadedImages[index].originalname),
         type: uploadedImages[index].mimetype,
       })
     }

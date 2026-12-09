@@ -355,7 +355,11 @@ export function ProductProvider({ children }: { children: ReactNode }) {
     useMutateExportProduct.mutate(params)
   }
 
-  const isLoading = false
+  const isLoading = useMutateCreateProduct.isPending
+    || useMutateEditProduct.isPending
+    || useMutateRemoveProduct.isPending
+    || useMutateBatchProduct.isPending
+    || useMutateExportProduct.isPending
 
   const value: ProductContextType = useMemo(
     () => ({

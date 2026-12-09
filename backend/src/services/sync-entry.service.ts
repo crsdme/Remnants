@@ -33,6 +33,7 @@ import { HttpError } from '@/utils/httpError'
 import { languageRecord } from '@/utils/language-record'
 import logger from '@/utils/logger'
 import { fromMinor } from '@/utils/money'
+import { resolveImageDisplayName } from '@/utils/uploadFilename'
 
 const RELEVANT_PRODUCT_FIELDS = ['names', 'minorPrice', 'currencyId', 'images', 'categoryIds', 'productProperties'] as const
 
@@ -393,7 +394,7 @@ async function buildProductPayload(
     attributes,
     images: (product.images ?? []).map(image => ({
       url: `${STORAGE_URLS.productImages}/${image.filename}`,
-      name: image.name || image.filename,
+      name: resolveImageDisplayName(image.name, image.filename),
     })),
     seo: toSeo(names),
   }

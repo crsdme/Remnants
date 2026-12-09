@@ -11,7 +11,6 @@ import type {
   GetExpensesPayload,
   RemoveExpensesPayload,
 } from '@/types'
-import { Buffer } from 'node:buffer'
 import path from 'node:path'
 import { STORAGE_PATHS } from '@/config/constants'
 import { mapExpenseToDTO } from '@/mappers'
@@ -21,6 +20,7 @@ import * as UserAccessRepo from '@/repositories/user-access.repo'
 import * as AuditLogsService from '@/services/audit-logs.service'
 import * as MoneyTransactionService from '@/services/money-transaction.service'
 import {
+  decodeUploadFilename,
   getAccountIdsWithCapabilityForUser,
   getEntityIdsWithCapabilityForUser,
   getScopeIdsForUser,
@@ -289,7 +289,7 @@ function resolveExpenseFiles({
       id: fileId,
       path: uploadedFiles[index].path,
       filename: uploadedFiles[index].filename,
-      name: Buffer.from(uploadedFiles[index].originalname, 'latin1').toString('utf8').slice(0, 80),
+      name: decodeUploadFilename(uploadedFiles[index].originalname),
       type: uploadedFiles[index].mimetype,
     }
   }).filter(item => item !== undefined)

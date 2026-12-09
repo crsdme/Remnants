@@ -67,6 +67,7 @@ import {
   assertScopeAccess,
   drawHr,
   getEntityIdsForUser,
+  decodeUploadFilename,
   getHardcodeData,
   getInvoiceProductPrice,
   getScopeIdsForUser,
@@ -2026,7 +2027,7 @@ function resolveOrderFiles({
       id: fileId,
       path: uploadedFiles[index].path,
       filename: uploadedFiles[index].filename,
-      name: Buffer.from(uploadedFiles[index].originalname, 'latin1').toString('utf8').slice(0, 80),
+      name: decodeUploadFilename(uploadedFiles[index].originalname),
       type: uploadedFiles[index].mimetype,
     }
   }).filter(item => item !== undefined)
