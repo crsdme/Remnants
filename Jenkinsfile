@@ -18,14 +18,14 @@ pipeline {
     stage('Build backend') {
       steps {
         dir('/home/remnants/dev.rmnt.me') {
-          sh 'BUILDKIT_MAX_PARALLELISM=1 docker compose build backend'
+          sh 'BUILDKIT_MAX_PARALLELISM=1 docker compose build --pull backend'
         }
       }
     }
     stage('Build frontend') {
       steps {
         dir('/home/remnants/dev.rmnt.me') {
-          sh 'BUILDKIT_MAX_PARALLELISM=1 docker compose build frontend'
+          sh 'BUILDKIT_MAX_PARALLELISM=1 docker compose build --pull frontend'
         }
       }
     }

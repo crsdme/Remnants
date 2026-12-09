@@ -138,9 +138,9 @@ export async function list(payload: GetProductsRepoPayload): Promise<GetProducts
   const nameSortDir = namesSort == null ? null : (namesSort === 'desc' ? -1 : 1)
 
   const mappedSorters = {
-    seq: sorters.seq,
-    createdAt: sorters.createdAt,
-    updatedAt: sorters.updatedAt,
+    ...(sorters.seq != null ? { seq: sorters.seq } : {}),
+    ...(sorters.createdAt != null ? { createdAt: sorters.createdAt } : {}),
+    ...(sorters.updatedAt != null ? { updatedAt: sorters.updatedAt } : {}),
     ...(sorters.price != null ? { minorPrice: sorters.price } : {}),
     ...(sorters.purchasePrice != null ? { minorPurchasePrice: sorters.purchasePrice } : {}),
     ...(sorters.currency != null ? { currencyId: sorters.currency } : {}),

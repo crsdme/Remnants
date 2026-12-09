@@ -13,7 +13,8 @@ COPY frontend ./frontend
 
 RUN npm run build -w @remnant/shared && npm run build -w remnant
 
-FROM nginx:alpine
+# Pin mainline minor; avoid stale host cache of floating nginx:alpine
+FROM nginx:1.31-alpine
 COPY --from=builder /app/frontend/dist /usr/share/nginx/html
 COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80

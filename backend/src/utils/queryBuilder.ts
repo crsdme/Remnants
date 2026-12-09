@@ -187,6 +187,9 @@ function flattenSort(
   const out: Record<string, number> = {}
 
   for (const [key, value] of Object.entries(obj)) {
+    if (value == null)
+      continue
+
     const path = parentKey ? `${parentKey}.${key}` : key
 
     if (isNestedSortObject(value))
@@ -207,8 +210,12 @@ export function buildSortQuery(
   defaultSorters: Record<string, any> = { _id: 1, id: 1 },
   additionalSorters: Record<string, any> = { _id: 1 },
 ): Record<string, any> {
-  if (sort === undefined || sort === null || Object.keys(sort).length === 0)
+  if (sort === undefined || sort === null)
     return defaultSorters
 
-  return { ...flattenSort(sort), ...additionalSorters }
+  const flattened = flattenSort(sort)
+  if (Object.keys(flattened).length === 0)
+    return defaultSorters
+
+  return { ...flattened, ...additionalSorters }
 }
