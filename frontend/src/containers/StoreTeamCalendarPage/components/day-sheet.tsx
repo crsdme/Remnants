@@ -78,7 +78,7 @@ export function TeamDaySheet() {
                   </Link>
                 </Button>
                 {canPlan && shift.status === 'planned' && (
-                  <PermissionGate permissions={['workShift.edit']}>
+                  <PermissionGate permission={['workShift.edit']}>
                     <Button
                       variant="secondary"
                       size="sm"
@@ -100,7 +100,7 @@ export function TeamDaySheet() {
               {unplannedUsers.map(user => (
                 <div key={user.id} className="flex items-center justify-between gap-2 rounded-md border px-3 py-2">
                   <span className="text-sm">{user.name}</span>
-                  <PermissionGate permissions={['workShift.edit']}>
+                  <PermissionGate permission={['workShift.edit']}>
                     <Button
                       size="sm"
                       disabled={isMutating}

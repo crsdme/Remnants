@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import path from 'node:path'
 
 /** Multer gives UTF-8 filenames as latin1; decode and keep the extension when truncating. */

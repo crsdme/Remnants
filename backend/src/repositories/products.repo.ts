@@ -131,28 +131,21 @@ export async function list(payload: GetProductsRepoPayload): Promise<GetProducts
     removed: false,
   })
 
-  const {
-    names: namesSort,
-    price: priceSort,
-    purchasePrice: purchasePriceSort,
-    currency: currencySort,
-    purchaseCurrency: purchaseCurrencySort,
-    productPropertiesGroup: productPropertiesGroupSort,
-    quantity: _quantitySort,
-    productProperties: _productPropertiesSort,
-    ...restSorters
-  } = payload.sorters ?? {}
+  const sorters = payload.sorters ?? {}
+  const namesSort = sorters.names
 
   // UI shows names[language] || names.en — sort the same way, not the whole Map object
   const nameSortDir = namesSort == null ? null : (namesSort === 'desc' ? -1 : 1)
 
   const mappedSorters = {
-    ...restSorters,
-    ...(priceSort != null ? { minorPrice: priceSort } : {}),
-    ...(purchasePriceSort != null ? { minorPurchasePrice: purchasePriceSort } : {}),
-    ...(currencySort != null ? { currencyId: currencySort } : {}),
-    ...(purchaseCurrencySort != null ? { purchaseCurrencyId: purchaseCurrencySort } : {}),
-    ...(productPropertiesGroupSort != null ? { productPropertiesGroupId: productPropertiesGroupSort } : {}),
+    seq: sorters.seq,
+    createdAt: sorters.createdAt,
+    updatedAt: sorters.updatedAt,
+    ...(sorters.price != null ? { minorPrice: sorters.price } : {}),
+    ...(sorters.purchasePrice != null ? { minorPurchasePrice: sorters.purchasePrice } : {}),
+    ...(sorters.currency != null ? { currencyId: sorters.currency } : {}),
+    ...(sorters.purchaseCurrency != null ? { purchaseCurrencyId: sorters.purchaseCurrency } : {}),
+    ...(sorters.productPropertiesGroup != null ? { productPropertiesGroupId: sorters.productPropertiesGroup } : {}),
   }
 
   const matchAndSort: PipelineStage[] = [

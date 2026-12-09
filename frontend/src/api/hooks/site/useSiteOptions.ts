@@ -7,7 +7,7 @@ export function useSiteOptions({ defaultFilters }: { defaultFilters?: GetSitesRe
   const queryClient = useQueryClient()
 
   return useCallback(
-    async ({ query, selectedValue }: { query: string, selectedValue?: string[] }): Promise<SiteDTO[]> => {
+    async ({ query = '', selectedValue }: { query?: string, selectedValue?: string[] } = {}): Promise<SiteDTO[]> => {
       const params: GetSitesRequest = {
         pagination: { full: true },
         filters: {

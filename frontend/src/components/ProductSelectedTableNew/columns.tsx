@@ -224,7 +224,7 @@ export function makeUnitColumn<TData extends BaseProductRow>(
   )
 }
 
-type RowProductProperty = {
+interface RowProductProperty {
   id: string
   value?: unknown
   options?: Array<{ id: string, names?: Partial<Record<string, string>>, color?: string }>
@@ -271,12 +271,13 @@ export function makeProductPropertyColumns<TData extends BaseProductRow>(
         return '—'
 
       const propertyType = productProperty.data?.type
-      if (propertyType === 'boolean')
+      if (propertyType === 'boolean') {
         return (
           <Badge variant={productProperty.value ? 'success' : 'destructive'}>
             {t(`table.yesno.${Boolean(productProperty.value)}`)}
           </Badge>
         )
+      }
 
       if (propertyType === 'select' || propertyType === 'multiSelect' || propertyType === 'color') {
         if (!productProperty.options?.length)
@@ -301,9 +302,7 @@ export function makeProductPropertyColumns<TData extends BaseProductRow>(
       return `${valueText} ${symbol}`.trim() || '—'
     },
     footer: ({ table }) => {
-      const values = table.getRowModel().rows
-        .map(r => getRowProductProperties(r.original).find(p => p.id === property.id))
-        .filter((v): v is RowProductProperty => Boolean(v))
+      const values = table.getRowModel().rows.map(r => getRowProductProperties(r.original).find(p => p.id === property.id)).filter((v): v is RowProductProperty => Boolean(v))
 
       if (!values.length)
         return null

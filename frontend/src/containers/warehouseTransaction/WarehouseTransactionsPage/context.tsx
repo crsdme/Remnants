@@ -11,9 +11,11 @@ import {
   useWarehouseTransactionRemove,
 } from '@/api/hooks'
 
+type WarehouseRef = NonNullable<WarehouseTransactionDTO['fromWarehouse']> | string
+
 export type WarehouseTransactionTableRow = Omit<WarehouseTransactionDTO, 'fromWarehouse' | 'toWarehouse'> & {
-  fromWarehouse?: string | { id?: string, names?: Partial<Record<'ru' | 'en', string>> } | null
-  toWarehouse?: string | { id?: string, names?: Partial<Record<'ru' | 'en', string>> } | null
+  fromWarehouse?: WarehouseRef | null
+  toWarehouse?: WarehouseRef | null
   items?: Array<{ quantity: number, product: { id: string } & Record<string, unknown> }>
 }
 

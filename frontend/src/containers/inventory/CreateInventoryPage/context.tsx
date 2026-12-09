@@ -10,8 +10,8 @@ import type { AxiosResponse } from 'axios'
 import type { ReactNode } from 'react'
 import type { FieldErrors, Resolver, UseFormReturn } from 'react-hook-form'
 
-import { toMinorType } from '@remnant/shared'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { toMinorType } from '@remnant/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -559,7 +559,7 @@ export function CreateInventoryProvider({ children }: { children: ReactNode }) {
             : undefined,
           currency: product.currency,
           minorPurchasePrice: (product.purchaseCurrency ?? product.currency) && product.purchasePrice != null
-            ? toMinorType(toMinor(product.purchasePrice, (product.purchaseCurrency ?? product.currency)!.scale))
+            ? toMinorType(toMinor(product.purchasePrice, (product.purchaseCurrency ?? product.currency).scale))
             : undefined,
           purchaseCurrency: product.purchaseCurrency ?? product.currency,
         },
