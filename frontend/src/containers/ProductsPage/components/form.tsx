@@ -437,16 +437,18 @@ function CreateForm() {
           />
         )}
 
-        <div className="flex gap-2">
+        <div className="sticky bottom-0 z-10 mt-6 flex gap-2 border-t bg-background pt-4 pb-2">
           <Button
             type="button"
             variant="secondary"
+            size="lg"
+            className="flex-1"
             onClick={() => closeModal()}
             disabled={isLoading}
           >
             {t('button.cancel')}
           </Button>
-          <Button type="submit" disabled={isLoading} loading={isLoading}>
+          <Button type="submit" size="lg" className="flex-1" disabled={isLoading} loading={isLoading}>
             {t('button.submit')}
           </Button>
         </div>
@@ -799,16 +801,18 @@ function EditForm() {
           />
         )}
 
-        <div className="flex gap-2">
+        <div className="sticky bottom-0 z-10 mt-6 flex gap-2 border-t bg-background pt-4 pb-2">
           <Button
             type="button"
             variant="secondary"
+            size="lg"
+            className="flex-1"
             onClick={() => closeModal()}
             disabled={isLoading}
           >
             {t('button.cancel')}
           </Button>
-          <Button type="submit" disabled={isLoading} loading={isLoading}>
+          <Button type="submit" size="lg" className="flex-1" disabled={isLoading} loading={isLoading}>
             {t('button.submit')}
           </Button>
         </div>
