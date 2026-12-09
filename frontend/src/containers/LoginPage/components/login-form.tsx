@@ -19,7 +19,7 @@ import { useLocale } from '@/utils/hooks'
 import { cn } from '@/utils/lib'
 
 export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRef<'div'>) {
-  const authContenxt = useAuthContext()
+  const { login, isLoggingIn } = useAuthContext()
   const { t } = useLocale()
 
   const formSchema = useMemo(() =>
@@ -43,7 +43,7 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
   })
 
   function onSubmit(values: z.infer<typeof formSchema>) {
-    authContenxt.login(values)
+    login(values)
   }
   return (
     <div className={cn('flex flex-col justify-center mx-auto gap-4 max-w-[360px] w-full px-4', className)} {...props}>
@@ -65,6 +65,7 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
                   <Input
                     placeholder={t('page.login.form.label.login')}
                     className="w-full"
+                    disabled={isLoggingIn}
                     {...field}
                     ref={null}
                   />
@@ -83,6 +84,7 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
                     type="password"
                     placeholder={t('page.login.form.label.password')}
                     className="w-full"
+                    disabled={isLoggingIn}
                     {...field}
                     ref={null}
                   />
@@ -91,7 +93,7 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
               </FormItem>
             )}
           />
-          <Button type="submit" className="w-full">
+          <Button type="submit" className="w-full" disabled={isLoggingIn} loading={isLoggingIn}>
             {t('page.login.button.submit')}
           </Button>
         </form>

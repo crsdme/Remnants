@@ -124,7 +124,6 @@ function getAutomationFormValues(automation?: AutomationDTO) {
 
 export function AutomationProvider({ children }: { children: ReactNode }) {
   const [isModalOpen, setIsModalOpen] = useState(false)
-  const [isLoading, setIsLoading] = useState(false)
   const [isEdit, setIsEdit] = useState(false)
   const [selectedAutomation, setSelectedAutomation] = useState<AutomationDTO | undefined>(undefined)
   const [selectedConditions, setSelectedConditions] = useState<ConditionRow[]>([])
@@ -172,7 +171,6 @@ export function AutomationProvider({ children }: { children: ReactNode }) {
     if (!isModalOpen)
       return
     setIsModalOpen(false)
-    setIsLoading(false)
     setIsEdit(false)
     setSelectedAutomation(undefined)
     setSelectedConditions([])
@@ -255,7 +253,6 @@ export function AutomationProvider({ children }: { children: ReactNode }) {
       },
       onError: ({ response }) => {
         const error = response.data.error
-        setIsLoading(false)
         toast.error(t(`error.title.${error.code}`), { description: `${t(`error.description.${error.code}`)} ${error.description || ''}` })
       },
     },
@@ -270,7 +267,6 @@ export function AutomationProvider({ children }: { children: ReactNode }) {
       },
       onError: ({ response }) => {
         const error = response.data.error
-        setIsLoading(false)
         toast.error(t(`error.title.${error.code}`), { description: `${t(`error.description.${error.code}`)} ${error.description || ''}` })
       },
     },
@@ -298,8 +294,6 @@ export function AutomationProvider({ children }: { children: ReactNode }) {
       toast.error(t('page.automations.form.actions.required'))
       return
     }
-
-    setIsLoading(true)
 
     const payload = {
       name: params.name,
@@ -329,6 +323,10 @@ export function AutomationProvider({ children }: { children: ReactNode }) {
 
     useMutateEditAutomation.mutate({ ...payload, id: selectedAutomation.id })
   }
+
+  const isLoading = useMutateCreateAutomation.isPending
+    || useMutateEditAutomation.isPending
+    || useMutateRemoveAutomation.isPending
 
   const value: AutomationContextType = useMemo(
     () => ({

@@ -47,7 +47,6 @@ const BALANCE_LIST_FILTERS = {
 export function BalanceProvider({ children }: { children: ReactNode }) {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isDetailOpen, setIsDetailOpen] = useState(false)
-  const [isLoading, setIsLoading] = useState(false)
   const [isEdit, setIsEdit] = useState(false)
   const [selectedBalance, setSelectedBalance] = useState<BalanceDTO | BalanceComputedDTO | null>(null)
 
@@ -75,7 +74,6 @@ export function BalanceProvider({ children }: { children: ReactNode }) {
     if (!isModalOpen)
       return
     setIsModalOpen(false)
-    setIsLoading(false)
     setIsEdit(false)
     form.reset()
   }
@@ -134,9 +132,10 @@ export function BalanceProvider({ children }: { children: ReactNode }) {
   }
 
   const submitBalanceForm = (params: { comment?: string }) => {
-    setIsLoading(true)
     return useMutateCreateBalance.mutate(params)
   }
+
+  const isLoading = useMutateCreateBalance.isPending || useMutateRemoveBalance.isPending
 
   const value: BalanceContextType = useMemo(
     () => ({

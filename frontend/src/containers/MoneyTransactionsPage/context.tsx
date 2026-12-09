@@ -43,7 +43,6 @@ const MoneyTransactionContext = createContext<MoneyTransactionContextType | unde
 
 export function MoneyTransactionProvider({ children }: { children: ReactNode }) {
   const [isModalOpen, setIsModalOpen] = useState(false)
-  const [isLoading, setIsLoading] = useState(false)
   const [isEdit, setIsEdit] = useState(false)
   const [selectedTab, setSelectedTab] = useState<MoneyTransactionTab | undefined>(undefined)
   const [selectedMoneyTransaction, setSelectedMoneyTransaction] = useState<MoneyTransactionDTO | undefined>(undefined)
@@ -138,7 +137,6 @@ export function MoneyTransactionProvider({ children }: { children: ReactNode }) 
     if (!isModalOpen)
       return
     setIsModalOpen(false)
-    setIsLoading(false)
     setIsEdit(false)
     setSelectedMoneyTransaction(undefined)
     addForm.reset()
@@ -215,8 +213,6 @@ export function MoneyTransactionProvider({ children }: { children: ReactNode }) 
   })
 
   const submitMoneyTransactionForm = (params: any) => {
-    setIsLoading(true)
-
     if (selectedTab === 'add') {
       return useMutateCreateMoneyTransaction.mutate({
         type: params.direction === 'out' ? 'expense' : 'income',
@@ -267,6 +263,11 @@ export function MoneyTransactionProvider({ children }: { children: ReactNode }) 
   const cancelMoneyTransfer = useCallback((transferId: string) => {
     useMutateCancelMoneyTransfer.mutate({ transferId })
   }, [useMutateCancelMoneyTransfer])
+
+  const isLoading = useMutateCreateMoneyTransaction.isPending
+    || useMutateCreateMoneyTransfer.isPending
+    || useMutateReceiveMoneyTransfer.isPending
+    || useMutateCancelMoneyTransfer.isPending
 
   const value: MoneyTransactionContextType = useMemo(
     () => ({

@@ -22,6 +22,7 @@ interface AuthContextType {
   user: AuthUser | null
   permissions: string[]
   access: UserAccessScopesDTO
+  isLoggingIn: boolean
   dispatch: Dispatch<{ type: 'LOGIN' | 'REFRESH' | 'LOGOUT' }>
   login: (credentials: LoginRequest) => void
   logout: () => void
@@ -160,18 +161,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(user))
   }, [user])
 
+  const isLoggingIn = useMutateAuthLogin.isPending
+
   const value: AuthContextType = useMemo(
     () => ({
       state,
       user,
       permissions,
       access,
+      isLoggingIn,
       dispatch,
       login,
       logout,
       refresh,
     }),
-    [state, dispatch, login, logout, refresh, permissions, access, user],
+    [state, dispatch, login, logout, refresh, permissions, access, user, isLoggingIn],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

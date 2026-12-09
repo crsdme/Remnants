@@ -83,6 +83,7 @@ export function TeamDaySheet() {
                       variant="secondary"
                       size="sm"
                       disabled={isMutating}
+                      loading={isMutating}
                       onClick={() => void unplanShift(shift)}
                     >
                       {t('page.profile.actions.unplan')}
@@ -103,6 +104,7 @@ export function TeamDaySheet() {
                     <Button
                       size="sm"
                       disabled={isMutating}
+                      loading={isMutating}
                       onClick={() => void planDayForUser(user.id, selectedDay)}
                     >
                       {t('page.profile.actions.plan')}
