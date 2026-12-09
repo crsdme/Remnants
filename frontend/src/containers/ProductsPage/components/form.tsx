@@ -347,7 +347,13 @@ function CreateForm() {
             <FormItem>
               <FormLabel>{t('page.products.form.images')}</FormLabel>
               <FormControl>
-                <FileUploadDnd isLoading={isLoading} files={images} setFiles={setImages} />
+                <FileUploadDnd
+                  isLoading={isLoading}
+                  files={images}
+                  setFiles={setImages}
+                  variant="dropzone"
+                  hint={t('component.fileUploadDnd.hintImages', { size: 10 })}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -727,7 +733,13 @@ function EditForm() {
             <FormItem>
               <FormLabel>{t('page.products.form.images')}</FormLabel>
               <FormControl>
-                <FileUploadDnd isLoading={isLoading} files={images} setFiles={setImages} />
+                <FileUploadDnd
+                  isLoading={isLoading}
+                  files={images}
+                  setFiles={setImages}
+                  variant="dropzone"
+                  hint={t('component.fileUploadDnd.hintImages', { size: 10 })}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>

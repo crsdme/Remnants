@@ -171,6 +171,7 @@
   "component.fileUploadDnd.dropOrSelect": "Перетащите файлы или",
   "component.fileUploadDnd.select": "выберите",
   "component.fileUploadDnd.hint": "PNG, JPG, WEBP, PDF, TXT, XLS, CSV • до {{size}} МБ",
+  "component.fileUploadDnd.hintImages": "PNG, JPG, WEBP, GIF • до {{size}} МБ",
 
   "component.countrySelect.placeholder": "Выберите страну",
   "component.countrySelect.searchPlaceholder": "Поиск страны",

@@ -326,12 +326,12 @@ export function FileUploadDnd({
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
             className={cn(
-              'flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed px-4 py-8 text-center transition-colors',
+              'flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed px-4 py-6 text-center transition-colors',
               isDraggingOver ? 'border-primary bg-primary/5' : 'border-muted-foreground/30 bg-muted/20',
               (isLoading || readOnly) && 'pointer-events-none opacity-60',
             )}
           >
-            <Upload className="mb-3 h-6 w-6 text-muted-foreground" strokeWidth={1.5} />
+            <Upload className="mb-2 h-5 w-5 text-muted-foreground" strokeWidth={1.5} />
             <p className="text-sm text-foreground">
               {t('component.fileUploadDnd.dropOrSelect')}
               {' '}
@@ -357,37 +357,64 @@ export function FileUploadDnd({
 
   return (
     <div>
-      <div>
-        <input
-          type="file"
-          multiple
-          accept={accept}
-          onChange={handleFileUpload}
-          className="hidden"
-          id="file-upload"
-          ref={inputRef}
-          disabled={isLoading || readOnly}
-        />
-        {!readOnly && (
-          <label htmlFor="file-upload">
-            <Button
-              variant="outline"
-              className="w-full cursor-pointer"
-              type="button"
-              disabled={isLoading}
-              loading={isLoading}
-              onClick={handleOpenFileDialog}
-            >
-              <Upload className="h-4 w-4" />
-              {t('component.fileUploadDnd.upload')}
-            </Button>
-          </label>
-        )}
-      </div>
+      <input
+        type="file"
+        multiple
+        accept={accept}
+        onChange={handleFileUpload}
+        className="hidden"
+        id="file-upload"
+        ref={inputRef}
+        disabled={isLoading || readOnly}
+      />
+
+      {!readOnly && files.length === 0 && (
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={handleOpenFileDialog}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ')
+              handleOpenFileDialog()
+          }}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          className={cn(
+            'flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed px-4 py-6 text-center transition-colors',
+            isDraggingOver ? 'border-primary bg-primary/5' : 'border-muted-foreground/30 bg-muted/20',
+            isLoading && 'pointer-events-none opacity-60',
+          )}
+        >
+          <Upload className="mb-2 h-5 w-5 text-muted-foreground" strokeWidth={1.5} />
+          <p className="text-sm text-foreground">
+            {t('component.fileUploadDnd.dropOrSelect')}
+            {' '}
+            <span className="font-medium text-primary">{t('component.fileUploadDnd.select')}</span>
+          </p>
+          {hint && (
+            <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
+          )}
+        </div>
+      )}
+
+      {!readOnly && files.length > 0 && (
+        <Button
+          variant="outline"
+          className="w-full"
+          type="button"
+          disabled={isLoading}
+          loading={isLoading}
+          onClick={handleOpenFileDialog}
+        >
+          <Upload className="h-4 w-4" />
+          {t('component.fileUploadDnd.upload')}
+        </Button>
+      )}
 
       {fileList}
 
-      {files.length === 0 && (
+      {files.length === 0 && readOnly && (
         <div className="my-2 flex h-[66px] flex-col items-center justify-center rounded-lg border text-center text-muted-foreground">
           <Upload className="mx-auto mb-2 h-4 w-4 opacity-50" />
           <p className="text-sm">{t('component.fileUploadDnd.noFilesUploaded')}</p>

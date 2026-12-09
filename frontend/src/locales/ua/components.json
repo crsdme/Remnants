@@ -304,6 +304,7 @@
   "component.fileUploadDnd.select": "виберіть",
 
   "component.fileUploadDnd.hint": "PNG, JPG, WEBP, PDF, TXT, XLS, CSV • до {{size}} МБ",
+  "component.fileUploadDnd.hintImages": "PNG, JPG, WEBP, GIF • до {{size}} МБ",
 
   "component.countrySelect.placeholder": "Виберіть країну",
 
