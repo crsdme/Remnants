@@ -131,23 +131,54 @@ export async function list(payload: GetProductsRepoPayload): Promise<GetProducts
     removed: false,
   })
 
-  const sorters = buildSortQuery(payload.sorters, { seq: 1, _id: 1 }, { _id: 1 })
+  const {
+    names: namesSort,
+    price: priceSort,
+    purchasePrice: purchasePriceSort,
+    currency: currencySort,
+    purchaseCurrency: purchaseCurrencySort,
+    productPropertiesGroup: productPropertiesGroupSort,
+    quantity: _quantitySort,
+    productProperties: _productPropertiesSort,
+    ...restSorters
+  } = payload.sorters ?? {}
 
-  // if (payload.sorters?.productProperties) {
-  //   payload.sorters.productPropertiesSort = payload.sorters.productProperties
-  //   delete payload.sorters.productProperties
-  // }
+  // UI shows names[language] || names.en — sort the same way, not the whole Map object
+  const nameSortDir = namesSort == null ? null : (namesSort === 'desc' ? -1 : 1)
 
-  // if (payload.sorters?.quantity) {
-  //   payload.sorters.quantitySort = payload.sorters.quantity
-  //   delete payload.sorters.quantity
-  // }
+  const mappedSorters = {
+    ...restSorters,
+    ...(priceSort != null ? { minorPrice: priceSort } : {}),
+    ...(purchasePriceSort != null ? { minorPurchasePrice: purchasePriceSort } : {}),
+    ...(currencySort != null ? { currencyId: currencySort } : {}),
+    ...(purchaseCurrencySort != null ? { purchaseCurrencyId: purchaseCurrencySort } : {}),
+    ...(productPropertiesGroupSort != null ? { productPropertiesGroupId: productPropertiesGroupSort } : {}),
+  }
 
   const matchAndSort: PipelineStage[] = [
     { $match: query },
     { $match: querySearch },
-    { $sort: sorters },
   ]
+
+  if (nameSortDir != null) {
+    matchAndSort.push(
+      {
+        $addFields: {
+          _sortName: {
+            $toLower: {
+              $ifNull: [`$names.${language}`, { $ifNull: ['$names.en', ''] }],
+            },
+          },
+        },
+      },
+      { $sort: { _sortName: nameSortDir, _id: 1 } },
+    )
+  }
+  else {
+    matchAndSort.push({
+      $sort: buildSortQuery(mappedSorters, { seq: 1, _id: 1 }, { _id: 1 }),
+    })
+  }
 
   const itemsPipeline: PipelineStage[] = [
     {
