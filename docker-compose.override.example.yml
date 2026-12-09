@@ -1,0 +1,31 @@
+# Copy to docker-compose.override.yml and edit for this host.
+# Docker Compose merges it automatically with docker-compose.yml.
+#
+#   cp docker-compose.override.example.yml docker-compose.override.yml
+
+services:
+  frontend:
+    container_name: raw-rmnt-frontend
+    networks:
+      - shared_network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.raw-rmnt-frontend.rule=Host(`raw.rmnt.me`)"
+      - "traefik.http.routers.raw-rmnt-frontend.entrypoints=websecure"
+      - "traefik.http.routers.raw-rmnt-frontend.tls.certresolver=letsencrypt"
+      - "traefik.http.services.raw-rmnt-frontend.loadbalancer.server.port=80"
+
+  backend:
+    container_name: raw-rmnt-backend
+    networks:
+      - shared_network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.raw-rmnt-backend.rule=Host(`apiraw.rmnt.me`)"
+      - "traefik.http.routers.raw-rmnt-backend.entrypoints=websecure"
+      - "traefik.http.routers.raw-rmnt-backend.tls.certresolver=letsencrypt"
+      - "traefik.http.services.raw-rmnt-backend.loadbalancer.server.port=3001"
+
+networks:
+  shared_network:
+    external: true

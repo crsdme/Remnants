@@ -1,37 +1,46 @@
+// Copy to Jenkinsfile on the host, or point the job "Script Path" here and set APP_DIR.
+//
+//   cp Jenkinsfile.example Jenkinsfile
+//
+// In the Jenkins job: Dashboard → job → Configure → Environment variables
+//   APP_DIR=/home/remnants/your-host-dir
+
+def appDir = env.APP_DIR ?: '/home/remnants/dev.rmnt.me'
+
 pipeline {
   agent any
   stages {
     stage('Pull latest changes') {
       steps {
-        dir('/home/remnants/dev.rmnt.me') {
+        dir(appDir) {
           sh 'git pull'
         }
       }
     }
     stage('Stop') {
       steps {
-        dir('/home/remnants/dev.rmnt.me') {
+        dir(appDir) {
           sh 'docker compose stop || true'
         }
       }
     }
     stage('Build backend') {
       steps {
-        dir('/home/remnants/dev.rmnt.me') {
+        dir(appDir) {
           sh 'BUILDKIT_MAX_PARALLELISM=1 docker compose build --pull backend'
         }
       }
     }
     stage('Build frontend') {
       steps {
-        dir('/home/remnants/dev.rmnt.me') {
+        dir(appDir) {
           sh 'BUILDKIT_MAX_PARALLELISM=1 docker compose build --pull frontend'
         }
       }
     }
     stage('Up') {
       steps {
-        dir('/home/remnants/dev.rmnt.me') {
+        dir(appDir) {
           sh 'docker compose up -d --no-build'
         }
       }
