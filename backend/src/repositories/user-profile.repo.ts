@@ -32,6 +32,14 @@ export async function createDefault(userId: string) {
     },
     earlyBonus: { enabled: false, amountMinor: 0, graceMinutes: 0 },
     latePenalty: { enabled: false, amountMinor: 0, graceMinutes: 0 },
+    salesBonus: {
+      enabled: false,
+      type: 'percent',
+      amountMinor: 0,
+      percent: 0,
+      cashregisterIds: [],
+      accountIds: [],
+    },
   })
 }
 
@@ -46,6 +54,14 @@ export async function upsertByUserId(userId: string, payload: Omit<EditUserProfi
         salary: payload.salary,
         earlyBonus: payload.earlyBonus,
         latePenalty: payload.latePenalty,
+        salesBonus: payload.salesBonus ?? {
+          enabled: false,
+          type: 'percent',
+          amountMinor: 0,
+          percent: 0,
+          cashregisterIds: [],
+          accountIds: [],
+        },
       },
       $setOnInsert: { userId },
     },

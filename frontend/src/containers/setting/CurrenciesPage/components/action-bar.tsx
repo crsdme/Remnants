@@ -2,8 +2,6 @@ import { Plus } from 'lucide-react'
 
 import { useTranslation } from 'react-i18next'
 import { PermissionGate } from '@/components'
-import { useAuthContext } from '@/contexts'
-import { hasPermission } from '@/utils/helpers/permission'
 import {
   Button,
   Sheet,
@@ -13,6 +11,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui'
+import { useAuthContext } from '@/contexts'
+import { hasPermission } from '@/utils/helpers/permission'
 import { useCurrencyContext } from '../context'
 
 import { CurrencyForm, ExchangeRateForm } from './form'

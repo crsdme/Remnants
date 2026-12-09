@@ -4,6 +4,7 @@ import {
   useOrderSourceOptions,
   useOrderStatusOptions,
   useSiteOptions,
+  useStoreOptions,
   useUserRoleOptions,
 } from '@/api/hooks'
 import { AsyncSelectNew } from '@/components/AsyncSelectNew'
@@ -28,6 +29,7 @@ export function UserForm() {
   const { isLoading, form, closeModal, submitUserForm } = useUserContext()
 
   const loadUserRolesOptions = useUserRoleOptions()
+  const loadStoreOptions = useStoreOptions()
   const loadSiteOptions = useSiteOptions()
   const loadExpenseCategoryOptions = useExpenseCategoryOptions()
   const loadDeliveryServiceOptions = useDeliveryServiceOptions()
@@ -148,6 +150,32 @@ export function UserForm() {
                   value={field.value ?? []}
                   onChange={field.onChange}
                   disabled={isLoading}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="access.storeIds"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t('page.users.form.access.stores')}</FormLabel>
+              <FormDescription>
+                {t('page.users.form.access.stores.hint')}
+              </FormDescription>
+              <FormControl>
+                <AsyncSelectNew
+                  {...field}
+                  loadOptions={loadStoreOptions}
+                  renderOption={e => e.names[language]}
+                  getDisplayValue={e => e.names[language]}
+                  getOptionValue={e => e.id}
+                  disabled={isLoading}
+                  clearable
+                  multi
                 />
               </FormControl>
               <FormMessage />

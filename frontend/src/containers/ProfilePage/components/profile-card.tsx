@@ -106,6 +106,7 @@ export function ProfileCard() {
         <div className="grid grid-cols-2 gap-3">
           <Stat label={t('page.profile.totals.salary')} value={money(totals?.salaryMinor ?? 0, currencySymbol)} />
           <Stat label={t('page.profile.totals.early')} value={`+${money(totals?.earlyBonusMinor ?? 0, currencySymbol)}`} accent="green" />
+          <Stat label={t('page.profile.totals.sales')} value={`+${money(totals?.salesBonusMinor ?? 0, currencySymbol)}`} accent="green" />
           <Stat label={t('page.profile.totals.late')} value={`-${money(totals?.latePenaltyMinor ?? 0, currencySymbol)}`} accent="red" />
           <Stat label={t('page.profile.totals.adjustment')} value={money(totals?.adjustmentMinor ?? 0, currencySymbol)} />
         </div>

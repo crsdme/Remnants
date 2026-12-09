@@ -4,6 +4,7 @@ import { dateRangeSchema, idSchema, languageStringSchema, numberFromStringSchema
 export const getStatisticSchema = z.object({
   filters: z.object({
     date: dateRangeSchema,
+    storeId: idSchema.optional(),
     cashregister: z.array(idSchema).optional().default([]),
     cashregisterAccount: z.array(idSchema).optional().default([]),
   }).optional().default({

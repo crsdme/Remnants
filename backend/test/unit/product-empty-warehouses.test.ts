@@ -30,6 +30,7 @@ describe('product get with empty warehouse access', () => {
     const emptyAccess: UserAccessScopesDTO = {
       warehouses: [],
       cashregisters: [],
+      storeIds: [],
       siteIds: [],
       expenseCategoryIds: [],
       cashregisterAccountIds: [],

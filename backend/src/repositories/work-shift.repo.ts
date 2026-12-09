@@ -9,6 +9,17 @@ export async function listByUserAndDateRange(userId: string, from: string, to: s
   }).sort({ workDate: 1 }).exec()
 }
 
+export async function listByUserIdsAndDateRange(userIds: string[], from: string, to: string) {
+  if (userIds.length === 0)
+    return []
+
+  return WorkShiftModel.find({
+    userId: { $in: userIds },
+    removed: false,
+    workDate: { $gte: from, $lte: to },
+  }).sort({ workDate: 1, userId: 1 }).exec()
+}
+
 export async function findByUserAndDate(userId: string, workDate: string) {
   return WorkShiftModel.findOne({ userId, workDate, removed: false }).exec()
 }

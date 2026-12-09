@@ -18,6 +18,9 @@
   "component.multiSelect.reset": "Reset",
 
   "component.datePicker.pickDate": "Pick a date",
+  "component.timePicker.pickTime": "Pick a time",
+  "component.timePicker.hour": "HH",
+  "component.timePicker.minute": "MM",
 
   "component.tableSelection.selected": "{{count}} selected",
   "component.tableSelection.copyToClipboard": "Copy to clipboard",
@@ -109,6 +112,8 @@
   "component.sidemenu.label.promocodes": "Promo Codes",
   "component.sidemenu.label.coupons": "Coupons",
   "component.sidemenu.label.bonuses": "Bonuses",
+  "component.sidemenu.label.stores": "Stores",
+  "component.sidemenu.label.storeTeamCalendar": "Team calendar",
   "component.sidemenu.label.warehouses": "Warehouses",
   "component.sidemenu.label.purchases": "Purchases",
   "component.sidemenu.label.procurements": "Procurements",

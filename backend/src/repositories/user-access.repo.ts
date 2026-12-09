@@ -40,3 +40,13 @@ export async function upsertForUser(userId: string, access?: Partial<UserAccessS
 
   return doc as UserAccessDB
 }
+
+/** Users who have `storeId` in their access.storeIds. */
+export async function listUserIdsByStoreId(storeId: string): Promise<string[]> {
+  const docs = await UserAccessModel.find(
+    { storeIds: storeId },
+    { userId: 1 },
+  ).lean().exec()
+
+  return docs.map(doc => String(doc.userId))
+}

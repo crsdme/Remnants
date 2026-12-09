@@ -52,6 +52,7 @@ export type WarehouseAccessEntryDTO = z.output<typeof warehouseAccessEntrySchema
 
 /** Flat id-array scopes (not capability-based). */
 export const USER_ACCESS_ID_SCOPE_KEYS = [
+  'storeIds',
   'siteIds',
   'expenseCategoryIds',
   'cashregisterAccountIds',
@@ -72,6 +73,7 @@ export type UserAccessScopeKey = UserAccessIdScopeKey
 export const emptyUserAccessScopes = {
   warehouses: [] as WarehouseAccessEntryDTO[],
   cashregisters: [] as CashregisterAccessEntryDTO[],
+  storeIds: [] as string[],
   siteIds: [] as string[],
   expenseCategoryIds: [] as string[],
   cashregisterAccountIds: [] as string[],
@@ -83,6 +85,7 @@ export const emptyUserAccessScopes = {
 export const userAccessScopesSchema = z.object({
   warehouses: z.array(warehouseAccessEntrySchema).default([]),
   cashregisters: z.array(cashregisterAccessEntrySchema).default([]),
+  storeIds: z.array(idSchema).default([]),
   siteIds: z.array(idSchema).default([]),
   expenseCategoryIds: z.array(idSchema).default([]),
   /** Derived from cashregisters[].accounts — kept for list filters / backward compat */
@@ -197,6 +200,7 @@ export function normalizeUserAccessScopes(
   return {
     warehouses,
     cashregisters,
+    storeIds: access?.storeIds ?? [],
     siteIds: access?.siteIds ?? [],
     expenseCategoryIds: access?.expenseCategoryIds ?? [],
     cashregisterAccountIds: deriveCashregisterAccountIds(cashregisters),
@@ -204,4 +208,85 @@ export function normalizeUserAccessScopes(
     orderSourceIds: access?.orderSourceIds ?? [],
     orderStatusIds: access?.orderStatusIds ?? [],
   }
+}
+
+/** Full caps granted when a store resource is first added to user access. */
+export const STORE_DEFAULT_WAREHOUSE_CAPABILITIES: readonly WarehouseCapability[] = [
+  ...WAREHOUSE_CAPABILITIES,
+]
+
+export const STORE_DEFAULT_CASHREGISTER_CAPABILITIES: readonly CashregisterCapability[] = [
+  ...CASHREGISTER_CAPABILITIES,
+]
+
+function unionIds(existing: string[], incoming: string[]): string[] {
+  return Array.from(new Set([...existing, ...incoming]))
+}
+
+/**
+ * Merge store package into access.
+ * New warehouses/accounts get full default capabilities; existing entries keep current caps
+ * so manually disabled toggles survive save. Id scopes are unioned (add-only).
+ */
+export function mergeStoreResourcesIntoAccess(
+  access: UserAccessScopesDTO,
+  resources: {
+    warehouseIds: string[]
+    cashregisters: Array<{ id: string, accountIds: string[] }>
+    siteIds?: string[]
+    expenseCategoryIds?: string[]
+    deliveryServiceIds?: string[]
+    orderSourceIds?: string[]
+    orderStatusIds?: string[]
+  },
+): UserAccessScopesDTO {
+  const warehouses = [...access.warehouses]
+  for (const warehouseId of resources.warehouseIds) {
+    if (warehouses.some(entry => entry.id === warehouseId))
+      continue
+    warehouses.push({
+      id: warehouseId,
+      capabilities: [...STORE_DEFAULT_WAREHOUSE_CAPABILITIES],
+    })
+  }
+
+  const cashregisters = [...access.cashregisters]
+  for (const cashregister of resources.cashregisters) {
+    if (cashregister.accountIds.length === 0)
+      continue
+
+    const idx = cashregisters.findIndex(entry => entry.id === cashregister.id)
+    if (idx === -1) {
+      cashregisters.push({
+        id: cashregister.id,
+        accounts: cashregister.accountIds.map(accountId => ({
+          id: accountId,
+          capabilities: [...STORE_DEFAULT_CASHREGISTER_CAPABILITIES],
+        })),
+      })
+      continue
+    }
+
+    const accounts = [...cashregisters[idx].accounts]
+    for (const accountId of cashregister.accountIds) {
+      if (accounts.some(account => account.id === accountId))
+        continue
+      accounts.push({
+        id: accountId,
+        capabilities: [...STORE_DEFAULT_CASHREGISTER_CAPABILITIES],
+      })
+    }
+    cashregisters[idx] = { ...cashregisters[idx], accounts }
+  }
+
+  return normalizeUserAccessScopes({
+    ...access,
+    warehouses,
+    cashregisters,
+    siteIds: unionIds(access.siteIds, resources.siteIds ?? []),
+    expenseCategoryIds: unionIds(access.expenseCategoryIds, resources.expenseCategoryIds ?? []),
+    deliveryServiceIds: unionIds(access.deliveryServiceIds, resources.deliveryServiceIds ?? []),
+    orderSourceIds: unionIds(access.orderSourceIds, resources.orderSourceIds ?? []),
+    orderStatusIds: unionIds(access.orderStatusIds, resources.orderStatusIds ?? []),
+  })
 }

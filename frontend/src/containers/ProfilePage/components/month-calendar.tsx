@@ -1,7 +1,8 @@
 import type { WorkShiftDTO } from '@remnant/shared'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useMemo } from 'react'
-import { Button, Card, CardContent, CardHeader, CardTitle } from '@/components/ui'
+import { CalendarPeriodControls } from '@/components'
+import { Card, CardContent, CardHeader } from '@/components/ui'
+import { formatDate } from '@/utils/helpers'
 import { useLocale } from '@/utils/hooks'
 import { cn } from '@/utils/lib/utils'
 import { useProfileContext } from '../context'
@@ -28,12 +29,11 @@ function shiftTone(status: WorkShiftDTO['status']) {
 }
 
 export function ProfileMonthCalendar() {
-  const { t } = useLocale()
+  const { t, language } = useLocale()
   const {
     year,
     month,
-    setYear,
-    setMonth,
+    setPeriod,
     summary,
     selectedDay,
     openDaySheet,
@@ -94,50 +94,21 @@ export function ProfileMonthCalendar() {
     return result
   }, [year, month])
 
-  function goPrev() {
-    if (month === 1) {
-      setMonth(12)
-      setYear(year - 1)
-      return
-    }
-    setMonth(month - 1)
-  }
-
-  function goNext() {
-    if (month === 12) {
-      setMonth(1)
-      setYear(year + 1)
-      return
-    }
-    setMonth(month + 1)
-  }
-
   function goToday() {
     const d = new Date()
-    setYear(d.getFullYear())
-    setMonth(d.getMonth() + 1)
+    setPeriod({ year: d.getFullYear(), month: d.getMonth() + 1 })
     openDaySheet(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`)
   }
 
   return (
     <Card className="overflow-hidden">
       <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 border-b">
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={goToday}>
-            {t('page.profile.calendar.today')}
-          </Button>
-          <Button variant="outline" size="icon" onClick={goPrev} aria-label="Previous month">
-            <ChevronLeft className="size-4" />
-          </Button>
-          <Button variant="outline" size="icon" onClick={goNext} aria-label="Next month">
-            <ChevronRight className="size-4" />
-          </Button>
-          <CardTitle className="text-base font-semibold">
-            {t(`page.profile.calendar.month.${month}`)}
-            {' '}
-            {year}
-          </CardTitle>
-        </div>
+        <CalendarPeriodControls
+          year={year}
+          month={month}
+          onChange={setPeriod}
+          onToday={goToday}
+        />
       </CardHeader>
 
       <CardContent className={cn('p-0 transition-opacity', isFetchingMonth && 'opacity-60')}>
@@ -214,9 +185,9 @@ export function ProfileMonthCalendar() {
                     )}
                     {shift.startedAt && shift.status !== 'planned' && (
                       <div className="font-normal opacity-80">
-                        {new Date(shift.startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        {formatDate(shift.startedAt, 'HH:mm', language)}
                         {shift.finishedAt
-                          ? ` – ${new Date(shift.finishedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                          ? ` – ${formatDate(shift.finishedAt, 'HH:mm', language)}`
                           : ''}
                       </div>
                     )}

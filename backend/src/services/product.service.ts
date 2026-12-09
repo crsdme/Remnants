@@ -427,7 +427,7 @@ export async function batch({ payload }: { payload: BatchProductsPayload }): Pro
   }
 }
 
-type ParsedImportProduct = {
+interface ParsedImportProduct {
   rowIndex: number
   _id?: string
   names: LanguageString
@@ -444,7 +444,7 @@ type ParsedImportProduct = {
   generateBarcode: boolean
 }
 
-type ValidatedImportRow = {
+interface ValidatedImportRow {
   product: ParsedImportProduct
   preview: ProductImportRowPreviewDTO
 }
@@ -478,24 +478,28 @@ function parseImportRows(rows: Record<string, unknown>[]): ParsedImportProduct[]
 function toLanguageString(value: unknown): LanguageString {
   if (value instanceof Map)
     return Object.fromEntries(value.entries()) as LanguageString
-  if (value && typeof value === 'object' && !Array.isArray(value))
+  if (value != null && typeof value === 'object' && !Array.isArray(value))
     return value as LanguageString
   return {}
 }
 
+function isPresentId(id: string | undefined): id is string {
+  return id != null && id !== ''
+}
+
 async function loadImportRefSets(products: ParsedImportProduct[]) {
   const currencyIds = [...new Set(
-    products.flatMap(product => [product.currencyId, product.purchaseCurrencyId].filter((id): id is string => !!id)),
+    products.flatMap(product => [product.currencyId, product.purchaseCurrencyId].filter(isPresentId)),
   )]
-  const unitIds = [...new Set(products.map(product => product.unitId).filter((id): id is string => !!id))]
-  const groupIds = [...new Set(products.map(product => product.productPropertiesGroupId).filter((id): id is string => !!id))]
+  const unitIds = [...new Set(products.map(product => product.unitId).filter(isPresentId))]
+  const groupIds = [...new Set(products.map(product => product.productPropertiesGroupId).filter(isPresentId))]
   const categoryIds = [...new Set(products.flatMap(product => product.categoryIds))]
-  const productIds = [...new Set(products.map(product => product._id).filter((id): id is string => !!id))]
+  const productIds = [...new Set(products.map(product => product._id).filter(isPresentId))]
 
   const [currencies, units, groups, categories, existingProducts] = await Promise.all([
     CurrencyRepository.findByIds(currencyIds),
-    Promise.all(unitIds.map(id => UnitRepository.findById(id))),
-    Promise.all(groupIds.map(id => ProductPropertyGroupRepository.findById(id))),
+    Promise.all(unitIds.map(async id => UnitRepository.findById(id))),
+    Promise.all(groupIds.map(async id => ProductPropertyGroupRepository.findById(id))),
     CategoryRepository.findByIds(categoryIds),
     productIds.length > 0 ? ProductRepository.findByIds({ ids: productIds }) : Promise.resolve([]),
   ])
@@ -537,27 +541,27 @@ function validateImportRow(
   refs: Awaited<ReturnType<typeof loadImportRefSets>>,
 ): ValidatedImportRow {
   const errors: string[] = []
-  const action = product._id ? 'edit' as const : 'create' as const
+  const action = isPresentId(product._id) ? 'edit' as const : 'create' as const
 
   if (!hasNonEmptyName(product.names))
     errors.push('MISSING_NAMES')
 
-  if (!product.currencyId)
+  if (!isPresentId(product.currencyId))
     errors.push('MISSING_CURRENCY')
   else if (!refs.currencyIds.has(product.currencyId))
     errors.push('INVALID_CURRENCY')
 
-  if (!product.purchaseCurrencyId)
+  if (!isPresentId(product.purchaseCurrencyId))
     errors.push('MISSING_PURCHASE_CURRENCY')
   else if (!refs.currencyIds.has(product.purchaseCurrencyId))
     errors.push('INVALID_PURCHASE_CURRENCY')
 
-  if (!product.unitId)
+  if (!isPresentId(product.unitId))
     errors.push('MISSING_UNIT')
   else if (!refs.unitIds.has(product.unitId))
     errors.push('INVALID_UNIT')
 
-  if (!product.productPropertiesGroupId)
+  if (!isPresentId(product.productPropertiesGroupId))
     errors.push('MISSING_PROPERTY_GROUP')
   else if (!refs.groupIds.has(product.productPropertiesGroupId))
     errors.push('INVALID_PROPERTY_GROUP')
@@ -569,17 +573,17 @@ function validateImportRow(
     errors.push('INVALID_CATEGORY')
   }
 
-  if (product._id && !refs.productIds.has(product._id))
+  if (isPresentId(product._id) && !refs.productIds.has(product._id))
     errors.push('INVALID_PRODUCT_ID')
 
-  const currency = product.currencyId ? refs.currencyMap.get(product.currencyId) : undefined
-  const purchaseCurrency = product.purchaseCurrencyId ? refs.currencyMap.get(product.purchaseCurrencyId) : undefined
-  const unit = product.unitId ? refs.unitMap.get(product.unitId) : undefined
-  const group = product.productPropertiesGroupId ? refs.groupMap.get(product.productPropertiesGroupId) : undefined
+  const currency = isPresentId(product.currencyId) ? refs.currencyMap.get(product.currencyId) : undefined
+  const purchaseCurrency = isPresentId(product.purchaseCurrencyId) ? refs.currencyMap.get(product.purchaseCurrencyId) : undefined
+  const unit = isPresentId(product.unitId) ? refs.unitMap.get(product.unitId) : undefined
+  const group = isPresentId(product.productPropertiesGroupId) ? refs.groupMap.get(product.productPropertiesGroupId) : undefined
   const categories = product.categoryIds
-    .map(id => {
+    .map((id) => {
       const names = refs.categoryMap.get(id)?.names
-      return names ? { id, names } : null
+      return names != null ? { id, names } : null
     })
     .filter((item): item is { id: string, names: LanguageString } => item != null)
 
@@ -767,7 +771,7 @@ const REQUIRED_COLUMN_KEYS = new Set([
 ])
 
 function isRequiredColumnKey(key: string | undefined): boolean {
-  if (!key)
+  if (key == null || key === '')
     return false
   if (REQUIRED_COLUMN_KEYS.has(key))
     return true
@@ -790,8 +794,8 @@ function addHiddenListWithValidation(params: {
   columnLetter: string
   columnKey: string
   items: unknown[]
-  getLabel?: (item: Record<string, unknown>) => string
-  getId?: (item: Record<string, unknown>) => string
+  getLabel?: (__: Record<string, unknown>) => string
+  getId?: (__: Record<string, unknown>) => string
 }) {
   const {
     language = 'en',
@@ -800,8 +804,8 @@ function addHiddenListWithValidation(params: {
     columnLetter,
     columnKey,
     items,
-    getLabel = (item: Record<string, unknown>) => (item.names as LanguageString)?.[language] ?? 'NO_NAME',
-    getId = (item: Record<string, unknown>) => item._id?.toString() ?? item.id?.toString() ?? 'UNKNOWN_ID',
+    getLabel = (row: Record<string, unknown>) => (row.names as LanguageString)?.[language] ?? 'NO_NAME',
+    getId = (row: Record<string, unknown>) => row._id?.toString() ?? row.id?.toString() ?? 'UNKNOWN_ID',
   } = params
 
   const values = items.map((item: unknown) => {
@@ -861,7 +865,7 @@ function safeSheetName(name: string, fallback: string): string {
   return base.length > 0 ? base : fallback.slice(0, 31)
 }
 
-type DynamicKey = { key: string, header: string, id: string, type: string, required: boolean }
+interface DynamicKey { key: string, header: string, id: string, type: string, required: boolean }
 
 function requiredHeader(header: string, required: boolean): string {
   return required ? `${header} *` : header

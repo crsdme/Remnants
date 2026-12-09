@@ -194,6 +194,7 @@ function createUserFormSchema(t: (key: string, options?: Record<string, unknown>
     access: z.object({
       warehouses: z.array(warehouseAccessEntrySchema).default([]),
       cashregisters: z.array(cashregisterAccessEntrySchema).default([]),
+      storeIds: idsSchema,
       siteIds: idsSchema,
       expenseCategoryIds: idsSchema,
       cashregisterAccountIds: idsSchema,
@@ -203,6 +204,7 @@ function createUserFormSchema(t: (key: string, options?: Record<string, unknown>
     }).default({
       warehouses: [],
       cashregisters: [],
+      storeIds: [],
       siteIds: [],
       expenseCategoryIds: [],
       cashregisterAccountIds: [],
@@ -241,6 +243,7 @@ function getUserFormValues(user?: UserPopulatedDTO): UserFormValues {
       access: {
         warehouses: [],
         cashregisters: [],
+        storeIds: [],
         siteIds: [],
         expenseCategoryIds: [],
         cashregisterAccountIds: [],
@@ -259,6 +262,7 @@ function getUserFormValues(user?: UserPopulatedDTO): UserFormValues {
     access: {
       warehouses: user.access?.warehouses ?? [],
       cashregisters: user.access?.cashregisters ?? [],
+      storeIds: user.access?.storeIds ?? [],
       siteIds: user.access?.siteIds ?? [],
       expenseCategoryIds: user.access?.expenseCategoryIds ?? [],
       cashregisterAccountIds: user.access?.cashregisterAccountIds ?? [],

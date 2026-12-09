@@ -22,6 +22,8 @@ route → controller → service → mapper → repository → model
 - MUST: multi-write atomic work via `withTransaction` (`utils/db`) + pass `session?: DbSession`
 - MUST: scopes via `utils/scope` (`getScopeIdsForUser`, capabilities) — not ad-hoc permission arrays
 - MUST: mutating routes use `checkPermissions('entity.action')`; FE `PermissionGate` same string
+- MUST: service talks to DB only via `repositories/` (null-checks / existence via repo helpers)
+- NEVER: import `@/models` or call Mongoose models from `services/` — add/use a repo method instead
 - NEVER: hand-build entity DTOs in service (decorate after map OK: scope mask, settlement)
 - NEVER: `mongoose.startSession` in new services
 - NEVER: re-check Zod shape in service; DO null-check related DB reads (currency) and old docs needed for side effects

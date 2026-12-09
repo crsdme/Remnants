@@ -10,6 +10,7 @@ import type {
   StatisticsDTO,
 } from '@remnant/shared'
 import { toMinorType } from '@remnant/shared'
+import * as StoreRepo from '@/repositories/store.repo'
 import * as UserAccessRepo from '@/repositories/user-access.repo'
 import * as ExpenseService from '@/services/expense.service'
 import * as OrderStatusService from '@/services/order-status.service'
@@ -22,7 +23,12 @@ import {
   parseGetOrders,
   parseGetOrderStatuses,
 } from '@/types'
-import { getAccountIdsWithCapabilityForUser, getEntityIdsWithCapabilityForUser } from '@/utils'
+import {
+  assertScopeAccess,
+  getAccountIdsWithCapabilityForUser,
+  getEntityIdsWithCapabilityForUser,
+  HttpError,
+} from '@/utils'
 import { fromMinor, toMinor } from '@/utils/money'
 
 type CurrencySnippet = StatisticMoneyDTO['currency']
@@ -144,17 +150,40 @@ export async function get({
   payload: GetOrderStatisticPayload
   user: AuthUser
 }): Promise<GetStatisticResponse> {
-  const { date, cashregister: requestedCashregisters = [], cashregisterAccount = [] } = payload.filters ?? {}
+  const {
+    date,
+    storeId,
+    cashregister: requestedCashregisters = [],
+    cashregisterAccount = [],
+  } = payload.filters ?? {}
   const hasProfitPermission = await UserService.checkPermission('order.profit', user.id)
 
   const access = await UserAccessRepo.getScopesByUserId(user.id)
+  let storeCashregisterIds: string[] | null = null
+  if (storeId != null && storeId !== '') {
+    assertScopeAccess(access, 'storeIds', storeId, {
+      isAdmin: user.permissions.includes('other.admin'),
+    })
+    const resources = await StoreRepo.getResourceIds(storeId)
+    if (!resources)
+      throw new HttpError(404, 'Store not found', 'STORE_NOT_FOUND')
+    storeCashregisterIds = resources.cashregisterIds
+  }
+
   const allowedCashregisters = getEntityIdsWithCapabilityForUser(access, 'cashregisters', 'viewStatistic', user)
   const allowedAccounts = getAccountIdsWithCapabilityForUser(access, 'viewStatistic', user)
+  const effectiveRequested = storeCashregisterIds != null
+    ? (requestedCashregisters.length > 0
+        ? requestedCashregisters.filter(id => storeCashregisterIds.includes(id))
+        : storeCashregisterIds)
+    : requestedCashregisters
   const cashregister: string[] | null = allowedCashregisters == null
-    ? (requestedCashregisters.length > 0 ? requestedCashregisters : null)
-    : requestedCashregisters.length > 0
-      ? requestedCashregisters.filter(id => allowedCashregisters.includes(id))
-      : allowedCashregisters
+    ? (effectiveRequested.length > 0 ? effectiveRequested : (storeCashregisterIds != null ? [] : null))
+    : effectiveRequested.length > 0
+      ? effectiveRequested.filter(id => allowedCashregisters.includes(id))
+      : (storeCashregisterIds != null
+          ? allowedCashregisters.filter(id => storeCashregisterIds.includes(id))
+          : allowedCashregisters)
   const scopedAccounts: string[] | null = allowedAccounts == null
     ? (cashregisterAccount.length > 0 ? cashregisterAccount : null)
     : cashregisterAccount.length > 0

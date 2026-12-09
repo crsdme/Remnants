@@ -38,6 +38,7 @@ const access: UserAccessScopesDTO = {
       ],
     },
   ],
+  storeIds: [],
   siteIds: [],
   expenseCategoryIds: [],
   cashregisterAccountIds: [],

@@ -93,6 +93,12 @@ export async function findById(id: string) {
   return WarehouseModel.findById(id).exec()
 }
 
+export async function countActiveByIds(ids: string[]) {
+  if (ids.length === 0)
+    return 0
+  return WarehouseModel.countDocuments({ _id: { $in: ids }, removed: false }).exec()
+}
+
 export async function removeById(id: string) {
   return WarehouseModel.findOneAndUpdate(
     { _id: id },

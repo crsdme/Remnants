@@ -151,6 +151,7 @@ export async function summary({
   let salaryMinor = 0
   let earlyBonusMinor = 0
   let latePenaltyMinor = 0
+  let salesBonusMinor = 0
   let adjustmentMinor = 0
 
   for (const entry of mappedEntries) {
@@ -164,6 +165,9 @@ export async function summary({
         break
       case 'late_penalty':
         latePenaltyMinor += amount
+        break
+      case 'sales_bonus':
+        salesBonusMinor += amount
         break
       case 'adjustment':
         adjustmentMinor += amount
@@ -200,8 +204,9 @@ export async function summary({
         salaryMinor,
         earlyBonusMinor,
         latePenaltyMinor,
+        salesBonusMinor,
         adjustmentMinor,
-        totalMinor: salaryMinor + earlyBonusMinor - latePenaltyMinor + adjustmentMinor,
+        totalMinor: salaryMinor + earlyBonusMinor + salesBonusMinor - latePenaltyMinor + adjustmentMinor,
         currencyId: profile.salary.currencyId,
       },
       activeShift: activeShift ? mapWorkShiftToDTO(activeShift) : null,

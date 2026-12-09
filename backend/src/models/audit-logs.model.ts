@@ -34,6 +34,7 @@ const AuditLogsSchema: Schema = new Schema(
         'cashregister-account',
         'warehouse',
         'warehouse-transaction',
+        'store',
         'expense',
         'expense-category',
         'money-transaction',

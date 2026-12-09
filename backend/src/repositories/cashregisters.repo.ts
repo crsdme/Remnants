@@ -240,6 +240,33 @@ export async function updateById(id: string, payload: EditCashregistersRepoPaylo
   ).exec()
 }
 
+export async function findById(id: string) {
+  return CashregisterModel.findById(id).exec()
+}
+
+export async function countActiveByIds(ids: string[]) {
+  if (ids.length === 0)
+    return 0
+  return CashregisterModel.countDocuments({ _id: { $in: ids }, removed: false }).exec()
+}
+
+export async function listAccountIdsByCashregisterIds(cashregisterIds: string[]) {
+  if (cashregisterIds.length === 0)
+    return [] as Array<{ id: string, accountIds: string[] }>
+
+  const docs = await CashregisterModel.find(
+    { _id: { $in: cashregisterIds }, removed: { $ne: true } },
+    { accountIds: 1 },
+  ).lean().exec()
+
+  return docs.map(doc => ({
+    id: String(doc._id),
+    accountIds: Array.isArray(doc.accountIds)
+      ? doc.accountIds.map(id => String(id))
+      : [],
+  }))
+}
+
 export async function removeById(id: string) {
   return CashregisterModel.findOneAndUpdate(
     { _id: id },

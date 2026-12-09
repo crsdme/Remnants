@@ -10,6 +10,7 @@ export const userAccessDBSchema = z.object({
   userId: idSchema,
   warehouses: z.array(warehouseAccessEntrySchema).default([]),
   cashregisters: z.array(cashregisterAccessEntrySchema).default([]),
+  storeIds: z.array(idSchema).default([]),
   siteIds: z.array(idSchema).default([]),
   expenseCategoryIds: z.array(idSchema).default([]),
   cashregisterAccountIds: z.array(idSchema).default([]),

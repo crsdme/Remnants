@@ -10,6 +10,7 @@ export function mapUserAccessToScopes(access?: UserAccessDB | null): UserAccessS
   return normalizeUserAccessScopes({
     warehouses: access.warehouses ?? [],
     cashregisters: access.cashregisters ?? [],
+    storeIds: access.storeIds ?? [],
     siteIds: access.siteIds ?? [],
     expenseCategoryIds: access.expenseCategoryIds ?? [],
     cashregisterAccountIds: access.cashregisterAccountIds ?? [],

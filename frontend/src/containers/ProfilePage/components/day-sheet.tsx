@@ -9,21 +9,21 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui'
-import { formatMinor } from '@/utils/helpers'
+import { formatDate, formatMinor } from '@/utils/helpers'
 import { useLocale } from '@/utils/hooks'
 import { useProfileContext } from '../context'
 
-function formatTime(value?: Date | string | null) {
+function formatTime(value: Date | string | null | undefined, language: string) {
   if (!value)
     return '—'
   const date = typeof value === 'string' ? new Date(value) : value
   if (Number.isNaN(date.getTime()))
     return '—'
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return formatDate(date, 'HH:mm', language)
 }
 
 export function ProfileDaySheet() {
-  const { t } = useLocale()
+  const { t, language } = useLocale()
   const {
     selectedDay,
     selectedShift,
@@ -88,64 +88,41 @@ export function ProfileDaySheet() {
               )}
 
               {(selectedShift.status === 'started' || selectedShift.status === 'completed') && (
-                <>
-                  <div className="grid grid-cols-2 gap-4 text-sm">
-                    <div className="space-y-1">
-                      <div className="text-muted-foreground">{t('page.profile.day.started')}</div>
-                      <div className="font-medium">{formatTime(selectedShift.startedAt)}</div>
-                    </div>
-                    <div className="space-y-1">
-                      <div className="text-muted-foreground">{t('page.profile.day.finished')}</div>
-                      <div className="font-medium">{formatTime(selectedShift.finishedAt)}</div>
-                    </div>
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div className="space-y-1">
+                    <div className="text-muted-foreground">{t('page.profile.day.started')}</div>
+                    <div className="font-medium">{formatTime(selectedShift.startedAt, language)}</div>
                   </div>
-                  <div className="grid grid-cols-3 gap-3 text-sm">
-                    <div className="space-y-1">
-                      <div className="text-muted-foreground">{t('page.profile.day.salary')}</div>
-                      <div className="font-medium">
-                        {formatMinor(selectedShift.salaryMinor)}
-                        {currencySymbol ? ` ${currencySymbol}` : ''}
-                      </div>
-                    </div>
-                    <div className="space-y-1">
-                      <div className="text-muted-foreground">{t('page.profile.day.early')}</div>
-                      <div className="font-medium text-green-600">
-                        +
-                        {formatMinor(selectedShift.earlyBonusMinor)}
-                        {currencySymbol ? ` ${currencySymbol}` : ''}
-                      </div>
-                    </div>
-                    <div className="space-y-1">
-                      <div className="text-muted-foreground">{t('page.profile.day.late')}</div>
-                      <div className="font-medium text-red-600">
-                        -
-                        {formatMinor(selectedShift.latePenaltyMinor)}
-                        {currencySymbol ? ` ${currencySymbol}` : ''}
-                      </div>
-                    </div>
+                  <div className="space-y-1">
+                    <div className="text-muted-foreground">{t('page.profile.day.finished')}</div>
+                    <div className="font-medium">{formatTime(selectedShift.finishedAt, language)}</div>
                   </div>
-                </>
+                </div>
               )}
             </div>
           )}
 
-          {dayEntries.length > 0 && (
-            <div className="space-y-2">
-              <div className="text-sm font-medium">{t('page.profile.day.entries')}</div>
-              <div className="space-y-2">
-                {dayEntries.map(entry => (
-                  <div key={entry.id} className="flex items-center justify-between gap-3 rounded-md border px-3 py-2.5 text-sm">
-                    <span>{t(`page.profile.entry.${entry.type}`)}</span>
-                    <span className={entry.type === 'late_penalty' ? 'text-red-600' : entry.type === 'early_bonus' ? 'text-green-600' : 'font-medium'}>
-                      {entry.type === 'late_penalty' ? '-' : '+'}
-                      {formatMinor(Math.abs(entry.minorAmount))}
-                      {currencySymbol ? ` ${currencySymbol}` : ''}
-                    </span>
+          <div className="space-y-2">
+            <div className="text-sm font-medium">{t('page.profile.day.entries')}</div>
+            {dayEntries.length > 0
+              ? (
+                  <div className="space-y-2">
+                    {dayEntries.map(entry => (
+                      <div key={entry.id} className="flex items-center justify-between gap-3 rounded-md border px-3 py-2.5 text-sm">
+                        <span>{t(`page.profile.entry.${entry.type}`)}</span>
+                        <span className={entry.type === 'late_penalty' ? 'text-red-600' : entry.type === 'early_bonus' || entry.type === 'sales_bonus' ? 'text-green-600' : 'font-medium'}>
+                          {entry.type === 'late_penalty' ? '-' : '+'}
+                          {formatMinor(Math.abs(entry.minorAmount))}
+                          {currencySymbol ? ` ${currencySymbol}` : ''}
+                        </span>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            </div>
-          )}
+                )
+              : (
+                  <p className="text-sm text-muted-foreground">{t('page.profile.day.entriesEmpty')}</p>
+                )}
+          </div>
 
           <div className="flex flex-wrap gap-2 pt-2">
             <PermissionGate permission={['workShift.edit', 'other.admin']}>

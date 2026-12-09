@@ -44,6 +44,12 @@
   "title.page.product-properties-groups": "Группы свойств товаров - Remnant",
   "description.page.product-properties-groups": "Управление группами свойств товаров в Remnant",
 
+  "title.page.stores": "Магазины - Remnant",
+  "description.page.stores": "Управление магазинами в Remnant",
+
+  "title.page.storeTeamCalendar": "Календарь команды магазина - Remnant",
+  "description.page.storeTeamCalendar": "Календарь смен команды по магазину в Remnant",
+
   "title.page.warehouses": "Склады - Remnant",
   "description.page.warehouses": "Управление складами в Remnant",
 

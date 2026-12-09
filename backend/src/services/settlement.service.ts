@@ -434,7 +434,7 @@ export async function refreshOrderPaymentStatus(
     payload: { orderPaymentStatus: nextStatus },
   })
 
-  if (shouldFireOrderPaidTrigger(previousStatus, nextStatus) && options?.userId) {
+  if (shouldFireOrderPaidTrigger(previousStatus, nextStatus) && options?.userId != null && options.userId !== '') {
     await AutomationService.run({
       payload: {
         type: 'order-paid',

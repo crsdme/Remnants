@@ -25,6 +25,7 @@ async function initializeApp() {
       access: {
         warehouses: [],
         cashregisters: [],
+        storeIds: [],
         siteIds: [],
         expenseCategoryIds: [],
         cashregisterAccountIds: [],

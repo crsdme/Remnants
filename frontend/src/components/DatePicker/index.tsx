@@ -34,7 +34,9 @@ export function DatePicker({
           disabled={disabled}
         >
           <CalendarIcon className="mr-2 h-4 w-4" />
-          {value ? format(value, 'PPP') : <span>{t('component.datePicker.pickDate')}</span>}
+          {value
+            ? format(value, 'PPP', { locale: currentLocale })
+            : <span>{t('component.datePicker.pickDate')}</span>}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0">

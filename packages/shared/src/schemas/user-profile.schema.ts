@@ -45,6 +45,19 @@ export const bonusRuleSchema = z.object({
 })
 export type BonusRule = z.output<typeof bonusRuleSchema>
 
+export const salesBonusTypeSchema = z.enum(['fixed', 'percent'])
+export type SalesBonusType = z.output<typeof salesBonusTypeSchema>
+
+export const salesBonusRuleSchema = z.object({
+  enabled: z.boolean().default(false),
+  type: salesBonusTypeSchema.default('percent'),
+  amountMinor: minorSchema.catch(0 as never),
+  percent: z.number().min(0).max(100).default(0),
+  cashregisterIds: z.array(idSchema).default([]),
+  accountIds: z.array(idSchema).default([]),
+})
+export type SalesBonusRule = z.output<typeof salesBonusRuleSchema>
+
 export const userProfileSchema = z.object({
   id: idSchema,
   userId: idSchema,
@@ -54,6 +67,7 @@ export const userProfileSchema = z.object({
   salary: salarySettingsSchema,
   earlyBonus: bonusRuleSchema,
   latePenalty: bonusRuleSchema,
+  salesBonus: salesBonusRuleSchema,
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
 })
@@ -80,6 +94,14 @@ export const editUserProfileSchema = z.object({
   salary: salarySettingsSchema,
   earlyBonus: bonusRuleSchema,
   latePenalty: bonusRuleSchema,
+  salesBonus: salesBonusRuleSchema.optional().default({
+    enabled: false,
+    type: 'percent',
+    amountMinor: 0,
+    percent: 0,
+    cashregisterIds: [],
+    accountIds: [],
+  }),
 })
 export type EditUserProfileRequest = z.input<typeof editUserProfileSchema>
 
@@ -94,6 +116,7 @@ export const payrollTotalsSchema = z.object({
   salaryMinor: z.number(),
   earlyBonusMinor: z.number(),
   latePenaltyMinor: z.number(),
+  salesBonusMinor: z.number(),
   adjustmentMinor: z.number(),
   totalMinor: z.number(),
   currencyId: idSchemaOptional,

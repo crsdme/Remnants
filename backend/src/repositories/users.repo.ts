@@ -17,6 +17,7 @@ import { buildQuery, buildSortQuery, HttpError, unwrapAggregate } from '@/utils'
 const emptyAccessProjection = {
   warehouses: emptyUserAccessScopes.warehouses,
   cashregisters: emptyUserAccessScopes.cashregisters,
+  storeIds: emptyUserAccessScopes.storeIds,
   siteIds: emptyUserAccessScopes.siteIds,
   expenseCategoryIds: emptyUserAccessScopes.expenseCategoryIds,
   cashregisterAccountIds: emptyUserAccessScopes.cashregisterAccountIds,
@@ -78,6 +79,7 @@ export async function list(payload: GetUsersRepoPayload): Promise<GetUsersRepoRe
             in: {
               warehouses: { $ifNull: ['$$doc.warehouses', emptyAccessProjection.warehouses] },
               cashregisters: { $ifNull: ['$$doc.cashregisters', emptyAccessProjection.cashregisters] },
+              storeIds: { $ifNull: ['$$doc.storeIds', emptyAccessProjection.storeIds] },
               siteIds: { $ifNull: ['$$doc.siteIds', emptyAccessProjection.siteIds] },
               expenseCategoryIds: { $ifNull: ['$$doc.expenseCategoryIds', emptyAccessProjection.expenseCategoryIds] },
               cashregisterAccountIds: { $ifNull: ['$$doc.cashregisterAccountIds', emptyAccessProjection.cashregisterAccountIds] },
@@ -135,6 +137,21 @@ export async function list(payload: GetUsersRepoPayload): Promise<GetUsersRepoRe
 export async function findById(id: string) {
   const user = await UserModel.findOne({ _id: id, removed: false }).populate('roleId').lean().exec()
   return mapRoleIdToRole(user) as UserPopulatedDB | null
+}
+
+export async function findNamesByIds(ids: string[]): Promise<Array<{ id: string, name: string }>> {
+  if (ids.length === 0)
+    return []
+
+  const users = await UserModel.find(
+    { _id: { $in: ids }, removed: false },
+    { _id: 1, name: 1 },
+  ).lean().exec()
+
+  return users.map(user => ({
+    id: String(user._id),
+    name: String(user.name ?? ''),
+  }))
 }
 
 export async function findOne(query: FilterQuery<UserDB>) {

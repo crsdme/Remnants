@@ -18,14 +18,17 @@ import { v4 as uuidv4 } from 'uuid'
 import { mapMoneyTransactionToDTO } from '@/mappers'
 import * as CurrencyRepo from '@/repositories/currencies.repo'
 import * as MoneyTransactionRepo from '@/repositories/money-transaction.repo'
+import * as StoreRepo from '@/repositories/store.repo'
 import * as UserAccessRepo from '@/repositories/user-access.repo'
 import * as AuditLogsService from '@/services/audit-logs.service'
 import {
   assertAccountCapability,
   assertEntityInAccess,
+  assertScopeAccess,
   getAccountIdsWithCapabilityForUser,
   getEntityIdsWithCapabilityForUser,
   hasAccountCapability,
+  restrictScopeIds,
 } from '@/utils'
 import { HttpError } from '@/utils/httpError'
 import { toMinor } from '@/utils/money'
@@ -39,10 +42,21 @@ export async function get({
 }): Promise<GetMoneyTransactionsResponse> {
   const access = await UserAccessRepo.getScopesByUserId(user.id)
 
+  let cashregisterIds = getEntityIdsWithCapabilityForUser(access, 'cashregisters', 'viewHistory', user)
+  if (payload.filters?.storeId != null && payload.filters.storeId !== '') {
+    assertScopeAccess(access, 'storeIds', payload.filters.storeId, {
+      isAdmin: user.permissions.includes('other.admin'),
+    })
+    const resources = await StoreRepo.getResourceIds(payload.filters.storeId)
+    if (!resources)
+      throw new HttpError(404, 'Store not found', 'STORE_NOT_FOUND')
+    cashregisterIds = restrictScopeIds(cashregisterIds, resources.cashregisterIds)
+  }
+
   const { items, total, page, pageSize } = await MoneyTransactionRepo.list({
     payload,
     options: {
-      cashregisterIds: getEntityIdsWithCapabilityForUser(access, 'cashregisters', 'viewHistory', user),
+      cashregisterIds,
       cashregisterAccountIds: getAccountIdsWithCapabilityForUser(access, 'viewHistory', user),
     },
   })

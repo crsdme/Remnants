@@ -97,7 +97,7 @@ describe('product import API', () => {
     })
 
     const products = await ProductModel.find({
-      removed: { $ne: true },
+      'removed': { $ne: true },
       'names.en': 'Valid Product',
     }).lean().exec()
     expect(products).toHaveLength(1)

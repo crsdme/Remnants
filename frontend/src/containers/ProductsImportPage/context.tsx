@@ -1,8 +1,9 @@
 import type { PreviewImportProductsResultDTO } from '@remnant/shared'
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { createContext, useContext, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { useQueryClient } from '@tanstack/react-query'
 
 import { useProductDownloadTemplate, useProductImport, useProductImportPreview } from '@/api/hooks'
 import { downloadBlob } from '@/utils/helpers/download'
@@ -85,7 +86,7 @@ export function ProductsImportProvider({ children }: { children: ReactNode }) {
             failed: data.data.failed,
           }),
         })
-        navigate('/products')
+        void navigate('/products')
       },
       onError: ({ response }) => {
         const error = response.data.error

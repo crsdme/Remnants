@@ -15,6 +15,7 @@ import type {
   UnplanWorkShiftPayload,
 } from '@/types'
 import { mapUserProfileToDTO, mapWorkShiftToDTO } from '@/mappers'
+import * as MoneyTransactionRepo from '@/repositories/money-transaction.repo'
 import * as PayrollEntryRepo from '@/repositories/payroll-entry.repo'
 import * as WorkShiftRepo from '@/repositories/work-shift.repo'
 import { HttpError } from '@/utils/'
@@ -67,10 +68,11 @@ async function syncShiftPayroll(params: {
     'salary',
     'early_bonus',
     'late_penalty',
+    'sales_bonus',
   ])
 
   if (params.status !== 'completed' || !params.startedAt) {
-    return { earlyBonusMinor: 0, latePenaltyMinor: 0, salaryMinor: 0 }
+    return { earlyBonusMinor: 0, latePenaltyMinor: 0, salaryMinor: 0, salesBonusMinor: 0 }
   }
 
   const { earlyBonusMinor, latePenaltyMinor } = computeEarlyLate({
@@ -82,6 +84,7 @@ async function syncShiftPayroll(params: {
 
   const currencyId = params.profile.salary.currencyId
   let salaryMinor = 0
+  let salesBonusMinor = 0
 
   if (earlyBonusMinor > 0) {
     await PayrollEntryRepo.createOne({
@@ -101,6 +104,22 @@ async function syncShiftPayroll(params: {
       type: 'late_penalty',
       workDate: params.workDate,
       minorAmount: latePenaltyMinor,
+      currencyId,
+      workShiftId: params.shiftId,
+      createdBy: params.actorId,
+    })
+  }
+
+  salesBonusMinor = await computeSalesBonusMinor({
+    profile: params.profile,
+    workDate: params.workDate,
+  })
+  if (salesBonusMinor > 0) {
+    await PayrollEntryRepo.createOne({
+      userId: params.userId,
+      type: 'sales_bonus',
+      workDate: params.workDate,
+      minorAmount: salesBonusMinor,
       currencyId,
       workShiftId: params.shiftId,
       createdBy: params.actorId,
@@ -139,7 +158,34 @@ async function syncShiftPayroll(params: {
     })
   }
 
-  return { earlyBonusMinor, latePenaltyMinor, salaryMinor }
+  return { earlyBonusMinor, latePenaltyMinor, salaryMinor, salesBonusMinor }
+}
+
+async function computeSalesBonusMinor(params: {
+  profile: UserProfileDTO
+  workDate: string
+}): Promise<number> {
+  const rule = params.profile.salesBonus
+  if (!rule?.enabled || rule.accountIds.length === 0)
+    return 0
+
+  const from = new Date(`${params.workDate}T00:00:00${params.profile.utcOffset}`)
+  const toExclusive = new Date(`${addDaysToWorkDate(params.workDate, 1)}T00:00:00${params.profile.utcOffset}`)
+
+  if (rule.type === 'fixed')
+    return Number(rule.amountMinor) || 0
+
+  const baseMinor = await MoneyTransactionRepo.sumIncomeMinorByAccounts({
+    accountIds: rule.accountIds,
+    from,
+    toExclusive,
+    currencyId: params.profile.salary.currencyId,
+  })
+  const percent = Number(rule.percent) || 0
+  if (percent <= 0 || baseMinor <= 0)
+    return 0
+
+  return Math.round(baseMinor * percent / 100)
 }
 
 async function tryAccrueOneCalendarPeriod(params: {

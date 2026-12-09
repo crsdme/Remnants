@@ -70,6 +70,7 @@ export const getMoneyTransactionsSchema = z.object({
     accountId: idSchemaOptional,
     amount: numberFromStringSchema.optional(),
     currency: idSchemaOptional,
+    storeId: idSchemaOptional,
     cashregister: idSchemaOptional,
     description: z.string().trim().optional(),
     sourceModel: z.string().trim().optional(),

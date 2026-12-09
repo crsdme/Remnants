@@ -24,7 +24,7 @@ async function toMinorFilterValues(
   if (amount === undefined)
     return undefined
 
-  const scales = currencyIds?.length
+  const scales = currencyIds != null && currencyIds.length > 0
     ? [...new Set((await CurrencyRepo.findByIds(currencyIds)).map(c => c.scale))]
     : await CurrencyRepo.distinctScales()
 

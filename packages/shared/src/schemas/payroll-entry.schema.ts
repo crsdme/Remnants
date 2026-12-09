@@ -18,6 +18,7 @@ export const payrollEntryTypeSchema = z.enum([
   'salary',
   'early_bonus',
   'late_penalty',
+  'sales_bonus',
   'adjustment',
 ])
 export type PayrollEntryType = z.output<typeof payrollEntryTypeSchema>

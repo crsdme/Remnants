@@ -5,7 +5,9 @@ export function useLocale() {
   const { t, i18n } = useTranslation()
 
   const language: SupportedLanguage
-    = i18n.resolvedLanguage === 'ru' || i18n.resolvedLanguage === 'en'
+    = i18n.resolvedLanguage === 'ru'
+      || i18n.resolvedLanguage === 'en'
+      || i18n.resolvedLanguage === 'ua'
       ? i18n.resolvedLanguage
       : 'en'
 

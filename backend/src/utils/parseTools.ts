@@ -156,7 +156,7 @@ export function parseId(record: Record<string, unknown>, key: string): string | 
     return undefined
 
   const fromParens = extractLastUuidInParens(value)
-  if (fromParens)
+  if (fromParens != null && fromParens !== '')
     return fromParens
 
   if (UUID_STRING_RE.test(value))
@@ -249,7 +249,7 @@ function mergeValues(values: unknown[], isMultiSelect = false): unknown {
 function parseCell(raw: string): unknown {
   const s = raw.trim()
   const lastUuid = extractLastUuidInParens(s)
-  if (lastUuid)
+  if (lastUuid != null && lastUuid !== '')
     return lastUuid
   if (/^(?:true|false)$/i.test(s))
     return s.toLowerCase() === 'true'

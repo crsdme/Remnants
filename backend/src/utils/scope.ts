@@ -105,6 +105,18 @@ export function getEntityIdsForUser(
   })
 }
 
+/** Intersect existing scope with a hard restriction (e.g. store resources). */
+export function restrictScopeIds(
+  scopeIds: string[] | null,
+  restrictTo: string[],
+): string[] {
+  if (scopeIds == null)
+    return restrictTo
+  if (restrictTo.length === 0)
+    return []
+  return scopeIds.filter(id => restrictTo.includes(id))
+}
+
 export function hasEntityCapability(
   access: UserAccessScopesDTO | null | undefined,
   kind: EntityAccessKind,

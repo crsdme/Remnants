@@ -1,8 +1,9 @@
 import { flexRender, getCoreRowModel, getExpandedRowModel, useReactTable } from '@tanstack/react-table'
 import { Fragment, useState } from 'react'
 
-import { useMoneyTransactionQuery } from '@/api/hooks'
+import { useMoneyTransactionQuery, useStoreOptions } from '@/api/hooks'
 import { AdvancedFilters, ColumnVisibilityMenu, TablePagination, TableSelectionDropdown } from '@/components'
+import { AsyncSelectNew } from '@/components/AsyncSelectNew'
 import { Separator, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui'
 import {
   parseQueryCsv,
@@ -26,6 +27,7 @@ interface MoneyTransactionListFilters extends Record<string, unknown> {
   amount?: string | number
   type?: string[]
   accountId?: string
+  storeId?: string
   cashregister?: string
   confirmed?: string[]
   createdAt?: DateRangeFilter
@@ -40,7 +42,8 @@ function readDateRange(from?: string, to?: string): DateRangeFilter | undefined 
 }
 
 export function DataTable() {
-  const { t } = useLocale()
+  const { t, language } = useLocale()
+  const loadStoreOptions = useStoreOptions()
 
   const [columnVisibility, setColumnVisibility] = useState({})
   const [rowSelection, setRowSelection] = useState({})
@@ -62,6 +65,7 @@ export function DataTable() {
         amount: params.get('amount') ?? undefined,
         ...(type.length ? { type } : {}),
         accountId: params.get('accountId') ?? undefined,
+        storeId: params.get('storeId') ?? undefined,
         cashregister: params.get('cashregister') ?? undefined,
         ...(confirmed.length ? { confirmed } : {}),
         createdAt: readDateRange(params.get('createdAtFrom'), params.get('createdAtTo')),
@@ -71,6 +75,7 @@ export function DataTable() {
       setQueryParam(params, 'amount', next.amount ?? '')
       setQueryParamCsv(params, 'type', next.type ?? [])
       setQueryParam(params, 'accountId', next.accountId ?? '')
+      setQueryParam(params, 'storeId', next.storeId ?? '')
       setQueryParam(params, 'cashregister', next.cashregister ?? '')
       setQueryParamCsv(params, 'confirmed', next.confirmed ?? [])
       setQueryParam(params, 'createdAtFrom', next.createdAt?.from?.toISOString() ?? null)
@@ -113,6 +118,7 @@ export function DataTable() {
       amount: undefined,
       type: undefined,
       accountId: undefined,
+      storeId: filters.storeId,
       cashregister: undefined,
       confirmed: undefined,
       createdAt: undefined,
@@ -125,6 +131,7 @@ export function DataTable() {
       amount: undefined,
       type: undefined,
       accountId: undefined,
+      storeId: undefined,
       cashregister: undefined,
       confirmed: undefined,
       createdAt: undefined,
@@ -210,6 +217,22 @@ export function DataTable() {
             onCancel={advancedFiltersCancel}
           />
           <Separator orientation="vertical" className="min-h-6 max-md:hidden" />
+          <div className="min-w-45">
+            <AsyncSelectNew
+              value={filters.storeId ?? ''}
+              loadOptions={loadStoreOptions}
+              renderOption={e => e.names[language]}
+              getDisplayValue={e => e.names[language]}
+              getOptionValue={e => e.id}
+              placeholder={t('page.money-transactions.filter.store')}
+              clearable
+              isForm={false}
+              onChange={value => setFilters({
+                ...filters,
+                storeId: typeof value === 'string' && value ? value : undefined,
+              })}
+            />
+          </div>
           <DataTableFilters filters={filters} setFilters={setFilters} />
         </div>
         <div className="flex gap-2">

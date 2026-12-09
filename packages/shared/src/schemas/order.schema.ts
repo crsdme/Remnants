@@ -225,6 +225,7 @@ export const getOrdersSchema = z.object({
     ids: z.array(idSchema).optional(),
     seq: z.string().trim().optional(),
     search: z.string().trim().optional(),
+    storeId: idSchemaOptional,
     warehouse: idSchemaOptional,
     deliveryService: idSchemaOptional,
     orderSource: idSchemaOptional,

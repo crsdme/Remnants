@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 
 import Layout from '@/components/Layout'
 import { LogoIcon } from '@/components/ui'
@@ -217,6 +217,22 @@ export default function App() {
                 element={<ProtectedRoute children={<Pages.SitesPage />} permissions={['site.page']} />}
               />
 
+              <Route
+                path="/settings/stores"
+                element={<ProtectedRoute children={<Pages.StoresPage />} permissions={['store.page']} />}
+              />
+              <Route
+                path="/stores"
+                element={<Navigate to="/settings/stores" replace />}
+              />
+              <Route
+                path="/users/team-calendar"
+                element={<ProtectedRoute children={<Pages.StoreTeamCalendarPage />} permissions={['workShift.edit', 'userProfile.read']} />}
+              />
+              <Route
+                path="/stores/team-calendar"
+                element={<Navigate to="/users/team-calendar" replace />}
+              />
               <Route
                 path="/warehouses"
                 element={<ProtectedRoute children={<Pages.WarehousesPage />} permissions={['warehouse.page']} />}

@@ -3,7 +3,7 @@ import type { ChartConfig } from '@/components/ui/chart'
 import type { SupportedLanguage } from '@/utils/constants'
 import { useCallback } from 'react'
 import { Area, AreaChart, CartesianGrid, XAxis } from 'recharts'
-import { useCashregisterAccountOptions, useCashregisterOptions } from '@/api/hooks'
+import { useCashregisterAccountOptions, useCashregisterOptions, useStoreOptions } from '@/api/hooks'
 import { PermissionGate } from '@/components'
 import { DateRangePicker } from '@/components/'
 import { AsyncSelectNew } from '@/components/AsyncSelectNew'
@@ -83,6 +83,7 @@ export function DataTable() {
   const statisticCashregisterIds = useEntityIdsWithCapability('cashregisters', 'viewStatistic')
   const statisticAccountIds = useAccountIdsWithCapability('viewStatistic')
   const loadCashregisterOptions = useCashregisterOptions()
+  const loadStoreOptions = useStoreOptions()
   const loadCashregisterAccountOptions = useCashregisterAccountOptions({
     defaultFilters: statisticAccountIds != null ? { ids: statisticAccountIds } : undefined,
   })
@@ -106,6 +107,30 @@ export function DataTable() {
           className="mt-4"
         >
           <div className="flex flex-wrap items-end gap-2 w-full">
+            <FormField
+              name="storeId"
+              control={form.control}
+              render={({ field }) => (
+                <FormItem className="flex-1 min-w-45">
+                  <FormLabel>{t('page.order-statistic.form.store')}</FormLabel>
+                  <FormControl>
+                    <AsyncSelectNew
+                      {...field}
+                      loadOptions={loadStoreOptions}
+                      renderOption={e => e.names[language]}
+                      getDisplayValue={e => e.names[language]}
+                      getOptionValue={e => e.id}
+                      disabled={isLoading || isFetching}
+                      onChange={field.onChange}
+                      name="storeId"
+                      clearable
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
             <FormField
               name="cashregister"
               control={form.control}

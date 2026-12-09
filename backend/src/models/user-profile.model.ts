@@ -12,6 +12,15 @@ const BonusRuleSchema = new Schema({
   graceMinutes: { type: Number, default: 0 },
 }, { _id: false })
 
+const SalesBonusRuleSchema = new Schema({
+  enabled: { type: Boolean, default: false },
+  type: { type: String, enum: ['fixed', 'percent'], default: 'percent' },
+  amountMinor: { type: Number, default: 0 },
+  percent: { type: Number, default: 0 },
+  cashregisterIds: { type: [String], default: [] },
+  accountIds: { type: [String], default: [] },
+}, { _id: false })
+
 const SalarySettingsSchema = new Schema({
   amountMinor: { type: Number, default: 0 },
   currencyId: { type: String, ref: 'Currency', default: null },
@@ -76,6 +85,17 @@ const UserProfileSchema: Schema = new Schema(
     latePenalty: {
       type: BonusRuleSchema,
       default: () => ({ enabled: false, amountMinor: 0, graceMinutes: 0 }),
+    },
+    salesBonus: {
+      type: SalesBonusRuleSchema,
+      default: () => ({
+        enabled: false,
+        type: 'percent',
+        amountMinor: 0,
+        percent: 0,
+        cashregisterIds: [],
+        accountIds: [],
+      }),
     },
     removed: {
       type: Boolean,

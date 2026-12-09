@@ -1,4 +1,6 @@
+import { format } from 'date-fns'
 import { useEffect, useState } from 'react'
+import { DatePicker } from '@/components'
 import {
   Button,
   Input,
@@ -13,8 +15,16 @@ import { useLocale } from '@/utils/hooks'
 import { useProfileContext } from '../context'
 
 function todayWorkDate() {
-  const today = new Date()
-  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+  return format(new Date(), 'yyyy-MM-dd')
+}
+
+function parseLocalDate(value: string): Date | undefined {
+  if (!value)
+    return undefined
+  const [y, m, d] = value.split('-').map(Number)
+  if (!y || !m || !d)
+    return undefined
+  return new Date(y, m - 1, d)
 }
 
 export function ProfileAdjustmentSheet() {
@@ -51,11 +61,10 @@ export function ProfileAdjustmentSheet() {
         <div className="w-full space-y-4 px-4 pb-4">
           <div className="space-y-2">
             <Label>{t('page.profile.adjustment.date')}</Label>
-            <Input
-              type="date"
-              value={workDate}
+            <DatePicker
+              value={parseLocalDate(workDate)}
               disabled={isMutating}
-              onChange={e => setWorkDate(e.target.value)}
+              onChange={date => setWorkDate(date ? format(date, 'yyyy-MM-dd') : '')}
             />
           </div>
           <div className="space-y-2">

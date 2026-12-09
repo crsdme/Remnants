@@ -20,7 +20,7 @@ async function toMinorFilterValues(
   if (amount === undefined)
     return undefined
 
-  const scales = currencyIds?.length
+  const scales = currencyIds != null && currencyIds.length > 0
     ? [...new Set((await CurrencyRepo.findByIds(currencyIds)).map(c => c.scale))]
     : await CurrencyRepo.distinctScales()
 
@@ -220,7 +220,7 @@ export async function list({
     updatedAt,
   } = payload.filters
 
-  const currencyIds = currency ? [currency] : undefined
+  const currencyIds = currency != null && currency !== '' ? [currency] : undefined
   const minorAmountFilter = await toMinorFilterValues(amount, currencyIds)
 
   const query = buildQuery({
@@ -515,6 +515,41 @@ export async function sumActiveMinorsBySource(sourceModel: string, sourceIds: st
       },
     },
   ]).exec()
+}
+
+/** Sum incoming non-cancelled income for accounts in [from, toExclusive). */
+export async function sumIncomeMinorByAccounts(params: {
+  accountIds: string[]
+  from: Date
+  toExclusive: Date
+  currencyId?: string
+}): Promise<number> {
+  const { accountIds, from, toExclusive, currencyId } = params
+  if (accountIds.length === 0)
+    return 0
+
+  const match: Record<string, unknown> = {
+    accountId: { $in: accountIds },
+    direction: 'in',
+    type: 'income',
+    cancelled: { $ne: true },
+    confirmed: { $ne: false },
+    createdAt: { $gte: from, $lt: toExclusive },
+  }
+  if (currencyId != null && currencyId !== '')
+    match.currencyId = currencyId
+
+  const rows = await MoneyTransactionModel.aggregate<{ minorAmount: number }>([
+    { $match: match },
+    {
+      $group: {
+        _id: null,
+        minorAmount: { $sum: '$minorAmount' },
+      },
+    },
+  ]).exec()
+
+  return Number(rows[0]?.minorAmount ?? 0)
 }
 
 export async function listActiveBySource(sourceModel: string, sourceIds: string[]): Promise<Array<{

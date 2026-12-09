@@ -29,6 +29,7 @@ import * as ProductStockStatusService from '../../services/product-stock-status.
 import * as ProductService from '../../services/product.service'
 import * as SettingService from '../../services/setting.service'
 import * as SiteService from '../../services/site.service'
+import * as StoreService from '../../services/store.service'
 import * as UnitService from '../../services/unit.service'
 import * as UserRoleService from '../../services/user-role.service'
 import * as UserService from '../../services/user.service'
@@ -68,10 +69,20 @@ async function seedData() {
     const warehouses = await createWarehouses()
     const expenseCategoryIds = await createExpenseCategories()
     const sites = await createSites(warehouses)
+    const stores = await createStores({
+      warehouses,
+      cashregisters,
+      siteIds: [sites.site1.id, sites.site2.id],
+      expenseCategoryIds,
+      deliveryServiceIds: [deliveryServices.novaposhta.id, deliveryServices.selfpickup.id],
+      orderSourceIds: orderSources,
+      orderStatusIds: statuses.allIds,
+    })
     await createUserRoles({
       warehouses: [warehouses.warehouse1, warehouses.warehouse2, warehouses.warehouse3, warehouses.warehouse4],
       cashregisters,
-      siteIds: [sites.id],
+      storeIds: stores.map(store => store.id),
+      siteIds: [sites.site1.id, sites.site2.id],
       expenseCategoryIds,
       deliveryServiceIds: [deliveryServices.novaposhta.id, deliveryServices.selfpickup.id],
       orderSourceIds: orderSources,
@@ -94,22 +105,41 @@ async function seedData() {
   }
 }
 
-async function createSites(warehouses: { warehouse1: { id: string }, warehouse2: { id: string } }) {
-  const { data } = await SiteService.create({
+async function createSites(warehouses: {
+  warehouse1: { id: string }
+  warehouse2: { id: string }
+  warehouse3: { id: string }
+  warehouse4: { id: string }
+}) {
+  const { data: site1 } = await SiteService.create({
     payload: {
       names: {
-        en: 'Example',
-        ru: 'Example',
-        ua: 'Example',
+        en: 'Store 1 Site',
+        ru: 'Сайт магазина 1',
+        ua: 'Сайт магазину 1',
       },
-      url: 'http://example.com/',
-      key: 'example',
+      url: 'http://store1.example.com/',
+      key: 'store1',
       priority: 1,
       active: true,
       warehouseIds: [warehouses.warehouse1.id, warehouses.warehouse2.id],
     },
   })
-  return data
+  const { data: site2 } = await SiteService.create({
+    payload: {
+      names: {
+        en: 'Store 2 Site',
+        ru: 'Сайт магазина 2',
+        ua: 'Сайт магазину 2',
+      },
+      url: 'http://store2.example.com/',
+      key: 'store2',
+      priority: 2,
+      active: true,
+      warehouseIds: [warehouses.warehouse3.id, warehouses.warehouse4.id],
+    },
+  })
+  return { site1, site2 }
 }
 
 async function createLanguages() {
@@ -1809,9 +1839,90 @@ async function createWarehouses() {
   }
 }
 
+async function createStores(params: {
+  warehouses: {
+    warehouse1: { id: string }
+    warehouse2: { id: string }
+    warehouse3: { id: string }
+    warehouse4: { id: string }
+  }
+  cashregisters: Array<{ id: string }>
+  siteIds: string[]
+  expenseCategoryIds: string[]
+  deliveryServiceIds: string[]
+  orderSourceIds: string[]
+  orderStatusIds: string[]
+}) {
+  const {
+    warehouses,
+    cashregisters,
+    siteIds,
+    expenseCategoryIds,
+    deliveryServiceIds,
+    orderSourceIds,
+    orderStatusIds,
+  } = params
+  const midExpense = Math.ceil(expenseCategoryIds.length / 2)
+  const midStatus = Math.ceil(orderStatusIds.length / 2)
+  const definitions = [
+    {
+      en: 'Store 1',
+      ru: 'Магазин 1',
+      ua: 'Магазин 1',
+      priority: 1,
+      warehouseIds: [warehouses.warehouse1.id, warehouses.warehouse2.id],
+      cashregisterIds: cashregisters.slice(0, 2).map(c => c.id),
+      siteIds: siteIds.slice(0, 1),
+      expenseCategoryIds: expenseCategoryIds.slice(0, midExpense),
+      deliveryServiceIds: deliveryServiceIds.slice(0, 1),
+      orderSourceIds: orderSourceIds.slice(0, 1),
+      orderStatusIds: orderStatusIds.slice(0, midStatus),
+    },
+    {
+      en: 'Store 2',
+      ru: 'Магазин 2',
+      ua: 'Магазин 2',
+      priority: 2,
+      warehouseIds: [warehouses.warehouse3.id, warehouses.warehouse4.id],
+      cashregisterIds: cashregisters.slice(1).map(c => c.id),
+      siteIds: siteIds.slice(1),
+      expenseCategoryIds: expenseCategoryIds.slice(midExpense),
+      deliveryServiceIds: deliveryServiceIds.slice(1),
+      orderSourceIds: orderSourceIds.slice(1),
+      orderStatusIds: orderStatusIds.slice(midStatus),
+    },
+  ]
+
+  const created: Array<{ id: string }> = []
+  for (const def of definitions) {
+    const { data } = await StoreService.create({
+      payload: {
+        names: {
+          en: def.en,
+          ru: def.ru,
+          ua: def.ua,
+        },
+        priority: def.priority,
+        active: true,
+        warehouseIds: def.warehouseIds,
+        cashregisterIds: def.cashregisterIds,
+        siteIds: def.siteIds,
+        expenseCategoryIds: def.expenseCategoryIds,
+        deliveryServiceIds: def.deliveryServiceIds,
+        orderSourceIds: def.orderSourceIds,
+        orderStatusIds: def.orderStatusIds,
+      },
+    })
+    created.push({ id: data.id })
+  }
+
+  return created
+}
+
 interface SeedAccessScopes {
   warehouses: Array<{ id: string }>
   cashregisters: Array<{ id: string, accountIds: string[] }>
+  storeIds: string[]
   siteIds: string[]
   expenseCategoryIds: string[]
   deliveryServiceIds: string[]
@@ -1836,6 +1947,7 @@ function buildSeedAccess(
         capabilities: [...cashregisterCapabilities],
       })),
     })),
+    storeIds: scopes.storeIds,
     siteIds: scopes.siteIds,
     expenseCategoryIds: scopes.expenseCategoryIds,
     cashregisterAccountIds: [] as string[],
@@ -1876,6 +1988,11 @@ const DIRECTOR_PERMISSIONS = [
   'inventory.create',
   'inventory.edit',
   'inventory.remove',
+  'store.page',
+  'store.read',
+  'store.create',
+  'store.edit',
+  'store.remove',
   'client.page',
   'client.read',
   'client.create',
@@ -1941,6 +2058,8 @@ const MANAGER_PERMISSIONS = [
   'inventory.create',
   'inventory.edit',
   'inventory.remove',
+  'store.page',
+  'store.read',
   'client.page',
   'client.read',
   'client.create',
@@ -2044,6 +2163,7 @@ async function createUserRoles(scopes: SeedAccessScopes) {
   const emptyAccess = {
     warehouses: [],
     cashregisters: [],
+    storeIds: [],
     siteIds: [],
     expenseCategoryIds: [],
     cashregisterAccountIds: [],

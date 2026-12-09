@@ -25,6 +25,9 @@
   "component.multiSelect.reset": "Скинути",
 
   "component.datePicker.pickDate": "Виберіть дату",
+  "component.timePicker.pickTime": "Виберіть час",
+  "component.timePicker.hour": "ГГ",
+  "component.timePicker.minute": "ХХ",
 
   "component.tableSelection.selected": "Вибрано: {{count}}",
 

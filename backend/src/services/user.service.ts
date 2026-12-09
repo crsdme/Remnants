@@ -4,9 +4,16 @@ import type {
   EditUserResponse,
   GetUsersResponse,
   RemoveUserResponse,
+  UserAccessScopesDTO,
 } from '@remnant/shared'
 import type { CreateUsersPayload, EditUsersPayload, GetUsersPayload, RemoveUsersPayload } from '@/types/'
+import {
+  mergeStoreResourcesIntoAccess,
+  normalizeUserAccessScopes,
+} from '@remnant/shared'
 import { mapUserToDTO } from '@/mappers/'
+import * as CashregistersRepo from '@/repositories/cashregisters.repo'
+import * as StoreRepo from '@/repositories/store.repo'
 import * as UserAccessRepo from '@/repositories/user-access.repo'
 import * as UserRepository from '@/repositories/users.repo'
 import * as AuditLogsService from '@/services/audit-logs.service'
@@ -44,15 +51,46 @@ export async function get(payload: GetUsersPayload): Promise<GetUsersResponse> {
   }
 }
 
+function collectIdArray(values: unknown): string[] {
+  return Array.isArray(values) ? values.map(id => String(id)) : []
+}
+
+async function applyStoreAccessDefaults(
+  access?: Partial<UserAccessScopesDTO> | null,
+): Promise<UserAccessScopesDTO> {
+  const normalized = normalizeUserAccessScopes(access)
+  if (normalized.storeIds.length === 0)
+    return normalized
+
+  const stores = await StoreRepo.findByIds(normalized.storeIds)
+  const warehouseIds = Array.from(new Set(stores.flatMap(store => collectIdArray(store.warehouseIds))))
+  const cashregisterIds = Array.from(new Set(stores.flatMap(store => collectIdArray(store.cashregisterIds))))
+  const cashregisters = await CashregistersRepo.listAccountIdsByCashregisterIds(cashregisterIds)
+
+  return mergeStoreResourcesIntoAccess(normalized, {
+    warehouseIds,
+    cashregisters,
+    siteIds: Array.from(new Set(stores.flatMap(store => collectIdArray(store.siteIds)))),
+    expenseCategoryIds: Array.from(new Set(stores.flatMap(store => collectIdArray(store.expenseCategoryIds)))),
+    deliveryServiceIds: Array.from(new Set(stores.flatMap(store => collectIdArray(store.deliveryServiceIds)))),
+    orderSourceIds: Array.from(new Set(stores.flatMap(store => collectIdArray(store.orderSourceIds)))),
+    orderStatusIds: Array.from(new Set(stores.flatMap(store => collectIdArray(store.orderStatusIds)))),
+  })
+}
+
 export async function create(payload: CreateUsersPayload, actor?: AuthUser): Promise<CreateUserResponse> {
-  const { user, access } = await UserRepository.createOne(payload)
+  const access = await applyStoreAccessDefaults(payload.access)
+  const { user, access: savedAccess } = await UserRepository.createOne({
+    ...payload,
+    access,
+  })
 
   await AuditLogsService.record({
     resourceType: 'user',
     resourceId: user._id.toString(),
     action: 'create',
     before: null,
-    after: userAuditView(user, access),
+    after: userAuditView(user, savedAccess),
     createdBy: actor?.id,
     omit: USER_AUDIT_OMIT,
   })
@@ -61,21 +99,25 @@ export async function create(payload: CreateUsersPayload, actor?: AuthUser): Pro
     status: 'success',
     code: 'USER_CREATED',
     message: 'User created',
-    data: mapUserToDTO(user, access),
+    data: mapUserToDTO(user, savedAccess),
   }
 }
 
 export async function edit(payload: EditUsersPayload, actor?: AuthUser): Promise<EditUserResponse> {
   const previous = await UserRepository.findById(payload.id)
   const previousAccess = previous ? await UserAccessRepo.findByUserId(payload.id) : null
-  const { user, access } = await UserRepository.updateById(payload.id, payload)
+  const access = await applyStoreAccessDefaults(payload.access)
+  const { user, access: savedAccess } = await UserRepository.updateById(payload.id, {
+    ...payload,
+    access,
+  })
 
   await AuditLogsService.record({
     resourceType: 'user',
     resourceId: user._id.toString(),
     action: 'edit',
     before: previous ? userAuditView(previous, previousAccess) : null,
-    after: userAuditView(user, access),
+    after: userAuditView(user, savedAccess),
     createdBy: actor?.id,
     omit: USER_AUDIT_OMIT,
   })
@@ -84,7 +126,7 @@ export async function edit(payload: EditUsersPayload, actor?: AuthUser): Promise
     status: 'success',
     code: 'USER_EDITED',
     message: 'User edited',
-    data: mapUserToDTO(user, access),
+    data: mapUserToDTO(user, savedAccess),
   }
 }
 

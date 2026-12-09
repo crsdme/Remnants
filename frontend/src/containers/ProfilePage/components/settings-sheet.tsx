@@ -1,7 +1,13 @@
 import type { SalaryMode } from '@remnant/shared'
 import type { ProfileFormValues } from '../context'
-import { useEffect, useState } from 'react'
-import { useCurrencyOptions } from '@/api/hooks'
+import { format } from 'date-fns'
+import { useEffect, useMemo, useState } from 'react'
+import {
+  useCashregisterAccountOptions,
+  useCashregisterOptions,
+  useCurrencyOptions,
+} from '@/api/hooks'
+import { DatePicker, TimePicker } from '@/components'
 import { AsyncSelectNew } from '@/components/AsyncSelectNew'
 import {
   Button,
@@ -23,6 +29,15 @@ import { fromMinor } from '@/utils/helpers'
 import { useLocale } from '@/utils/hooks'
 import { useProfileContext } from '../context'
 
+function parseLocalDate(value: string): Date | undefined {
+  if (!value)
+    return undefined
+  const [y, m, d] = value.split('-').map(Number)
+  if (!y || !m || !d)
+    return undefined
+  return new Date(y, m - 1, d)
+}
+
 export function ProfileSettingsSheet() {
   const { t, language } = useLocale()
   const {
@@ -35,14 +50,26 @@ export function ProfileSettingsSheet() {
   } = useProfileContext()
 
   const loadCurrencyOptions = useCurrencyOptions()
+  const loadCashregisterOptions = useCashregisterOptions()
   const [form, setForm] = useState<ProfileFormValues | null>(null)
+
+  const accountDefaultFilters = useMemo(() => ({
+    cashregister: form?.salesCashregisterIds?.length
+      ? form.salesCashregisterIds
+      : [],
+  }), [form?.salesCashregisterIds])
+
+  const loadAccountOptions = useCashregisterAccountOptions({
+    defaultFilters: accountDefaultFilters,
+  })
 
   useEffect(() => {
     if (!summary || !settingsOpen)
       return
     const profile = summary.profile
+    const sales = profile.salesBonus
     setForm({
-      hiredAt: profile.hiredAt ? new Date(profile.hiredAt).toISOString().slice(0, 10) : '',
+      hiredAt: profile.hiredAt ? format(new Date(profile.hiredAt), 'yyyy-MM-dd') : '',
       scheduleEnabled: Boolean(profile.defaultSchedule),
       scheduleStart: profile.defaultSchedule?.start ?? '11:00',
       scheduleEnd: profile.defaultSchedule?.end ?? '20:00',
@@ -57,6 +84,12 @@ export function ProfileSettingsSheet() {
       earlyAmountMajor: fromMinor(Number(profile.earlyBonus.amountMinor) || 0),
       lateEnabled: profile.latePenalty.enabled,
       lateAmountMajor: fromMinor(Number(profile.latePenalty.amountMinor) || 0),
+      salesEnabled: sales?.enabled ?? false,
+      salesType: sales?.type ?? 'percent',
+      salesAmountMajor: fromMinor(Number(sales?.amountMinor) || 0),
+      salesPercent: String(sales?.percent ?? 0),
+      salesCashregisterIds: [...(sales?.cashregisterIds ?? [])],
+      salesAccountIds: [...(sales?.accountIds ?? [])],
     })
   }, [summary, settingsOpen])
 
@@ -69,21 +102,23 @@ export function ProfileSettingsSheet() {
         </SheetHeader>
 
         {form && (
-          <div className="w-full space-y-5 px-4 pb-4">
+          <div className="w-full space-y-8 px-4 pb-4">
             <section className="space-y-3">
-              <h3 className="text-sm font-semibold">{t('page.profile.settings.section.general')}</h3>
+              <h3 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+                {t('page.profile.settings.section.general')}
+              </h3>
               <div className="space-y-2">
                 <Label>{t('page.profile.form.hiredAt')}</Label>
-                <Input
-                  type="date"
-                  value={form.hiredAt}
+                <DatePicker
+                  value={parseLocalDate(form.hiredAt)}
                   disabled={!canEdit || isMutating}
-                  onChange={e => setForm({ ...form, hiredAt: e.target.value })}
+                  onChange={date => setForm({
+                    ...form,
+                    hiredAt: date ? format(date, 'yyyy-MM-dd') : '',
+                  })}
                 />
               </div>
-            </section>
 
-            <section className="space-y-3">
               <div className="flex items-center justify-between rounded-md border p-4">
                 <div className="space-y-1 pr-4">
                   <Label>{t('page.profile.form.scheduleEnabled')}</Label>
@@ -99,28 +134,28 @@ export function ProfileSettingsSheet() {
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
                     <Label>{t('page.profile.form.scheduleStart')}</Label>
-                    <Input
+                    <TimePicker
                       value={form.scheduleStart}
-                      placeholder="11:00"
                       disabled={!canEdit || isMutating}
-                      onChange={e => setForm({ ...form, scheduleStart: e.target.value })}
+                      onChange={scheduleStart => setForm({ ...form, scheduleStart })}
                     />
                   </div>
                   <div className="space-y-2">
                     <Label>{t('page.profile.form.scheduleEnd')}</Label>
-                    <Input
+                    <TimePicker
                       value={form.scheduleEnd}
-                      placeholder="20:00"
                       disabled={!canEdit || isMutating}
-                      onChange={e => setForm({ ...form, scheduleEnd: e.target.value })}
+                      onChange={scheduleEnd => setForm({ ...form, scheduleEnd })}
                     />
                   </div>
                 </div>
               )}
             </section>
 
-            <section className="space-y-3">
-              <h3 className="text-sm font-semibold">{t('page.profile.settings.section.salary')}</h3>
+            <section className="space-y-3 border-t pt-6">
+              <h3 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+                {t('page.profile.settings.section.salary')}
+              </h3>
               <div className="space-y-2">
                 <Label>{t('page.profile.form.salaryMode')}</Label>
                 <Select
@@ -219,8 +254,10 @@ export function ProfileSettingsSheet() {
               )}
             </section>
 
-            <section className="space-y-3">
-              <h3 className="text-sm font-semibold">{t('page.profile.settings.section.bonuses')}</h3>
+            <section className="space-y-3 border-t pt-6">
+              <h3 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+                {t('page.profile.settings.section.bonuses')}
+              </h3>
               <div className="space-y-3 rounded-md border p-4">
                 <div className="flex items-center justify-between gap-4">
                   <Label>{t('page.profile.form.earlyEnabled')}</Label>
@@ -261,6 +298,107 @@ export function ProfileSettingsSheet() {
                       disabled={!canEdit || isMutating}
                       onChange={e => setForm({ ...form, lateAmountMajor: e.target.value })}
                     />
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-4 border-t pt-3">
+                  <Label>{t('page.profile.form.salesEnabled')}</Label>
+                  <Switch
+                    checked={form.salesEnabled}
+                    disabled={!canEdit || isMutating}
+                    onCheckedChange={checked => setForm({ ...form, salesEnabled: checked })}
+                  />
+                </div>
+                {form.salesEnabled && (
+                  <div className="space-y-3">
+                    <div className="space-y-2">
+                      <Label>{t('page.profile.form.salesType')}</Label>
+                      <Select
+                        value={form.salesType}
+                        disabled={!canEdit || isMutating}
+                        onValueChange={value => setForm({
+                          ...form,
+                          salesType: value as 'fixed' | 'percent',
+                        })}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="percent">{t('page.profile.salesType.percent')}</SelectItem>
+                          <SelectItem value="fixed">{t('page.profile.salesType.fixed')}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    {form.salesType === 'percent'
+                      ? (
+                          <div className="space-y-2">
+                            <Label>{t('page.profile.form.salesPercent')}</Label>
+                            <Input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              max="100"
+                              value={form.salesPercent}
+                              disabled={!canEdit || isMutating}
+                              onChange={e => setForm({ ...form, salesPercent: e.target.value })}
+                            />
+                          </div>
+                        )
+                      : (
+                          <div className="space-y-2">
+                            <Label>{t('page.profile.form.salesAmount')}</Label>
+                            <Input
+                              type="number"
+                              step="0.01"
+                              value={form.salesAmountMajor}
+                              disabled={!canEdit || isMutating}
+                              onChange={e => setForm({ ...form, salesAmountMajor: e.target.value })}
+                            />
+                          </div>
+                        )}
+                    <div className="space-y-2">
+                      <Label>{t('page.profile.form.salesCashregisters')}</Label>
+                      <AsyncSelectNew
+                        value={form.salesCashregisterIds}
+                        loadOptions={loadCashregisterOptions}
+                        renderOption={e => e.names[language]}
+                        getDisplayValue={e => e.names[language]}
+                        getOptionValue={e => e.id}
+                        disabled={!canEdit || isMutating}
+                        clearable
+                        multi
+                        isForm={false}
+                        onChange={(ids) => {
+                          const next = Array.isArray(ids) ? ids : []
+                          setForm({
+                            ...form,
+                            salesCashregisterIds: next,
+                            salesAccountIds: form.salesAccountIds,
+                          })
+                        }}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>{t('page.profile.form.salesAccounts')}</Label>
+                      <AsyncSelectNew
+                        value={form.salesAccountIds}
+                        loadOptions={loadAccountOptions}
+                        renderOption={e => e.names[language]}
+                        getDisplayValue={e => e.names[language]}
+                        getOptionValue={e => e.id}
+                        disabled={!canEdit || isMutating || form.salesCashregisterIds.length === 0}
+                        clearable
+                        multi
+                        isForm={false}
+                        onChange={(ids) => {
+                          setForm({
+                            ...form,
+                            salesAccountIds: Array.isArray(ids) ? ids : [],
+                          })
+                        }}
+                      />
+                    </div>
                   </div>
                 )}
               </div>

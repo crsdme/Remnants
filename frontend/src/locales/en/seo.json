@@ -44,6 +44,12 @@
   "title.page.product-properties-groups": "Product properties groups - Remnant",
   "description.page.product-properties-groups": "Manage product properties groups in Remnant",
 
+  "title.page.stores": "Stores - Remnant",
+  "description.page.stores": "Manage stores in Remnant",
+
+  "title.page.storeTeamCalendar": "Store team calendar - Remnant",
+  "description.page.storeTeamCalendar": "Team shifts calendar by store in Remnant",
+
   "title.page.warehouses": "Warehouses - Remnant",
   "description.page.warehouses": "Manage warehouses in Remnant",
 

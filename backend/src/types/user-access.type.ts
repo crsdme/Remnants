@@ -8,6 +8,7 @@ export interface UserAccessDB {
   userId: string
   warehouses: WarehouseAccessEntryDTO[]
   cashregisters: CashregisterAccessEntryDTO[]
+  storeIds: string[]
   siteIds: string[]
   expenseCategoryIds: string[]
   cashregisterAccountIds: string[]

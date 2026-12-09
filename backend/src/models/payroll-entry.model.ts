@@ -20,7 +20,7 @@ const PayrollEntrySchema: Schema = new Schema(
     },
     type: {
       type: String,
-      enum: ['salary', 'early_bonus', 'late_penalty', 'adjustment'],
+      enum: ['salary', 'early_bonus', 'late_penalty', 'sales_bonus', 'adjustment'],
       required: true,
     },
     workDate: {

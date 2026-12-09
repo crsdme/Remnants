@@ -34,10 +34,12 @@ Order: `upload?` → validate → `checkPermissions` → `validateResponse` → 
 
 - **route:** wire path, Zod, perms, upload — no business logic
 - **controller:** `req.validated` (+ user/files) → one service call → JSON — no mappers, no domain ifs
-- **service:** rules, orchestration, `Response*`; call mappers; may decorate DTO after map
+- **service:** rules, orchestration, `Response*`; call mappers + repositories; may decorate DTO after map
 - **mapper:** pure DB ↔ DTO only (`_id`→`id`, Maps, money boundary)
 - **repository:** DB only; optional `session?: DbSession`; no `Response*`
 - **utils:** shared pure helpers — grep before adding
+
+NEVER: `import … from '@/models'` (or direct Mongoose model use) inside `services/` — existence checks, counts, lookups go through the entity repo.
 
 ## Guards / transactions
 

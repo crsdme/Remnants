@@ -50,6 +50,7 @@ import * as OrderRepository from '@/repositories/order.repo'
 import * as PaymentApplicationRepo from '@/repositories/payment-application.repo'
 import * as ProductsRepository from '@/repositories/products.repo'
 import * as SettingRepo from '@/repositories/setting.repo'
+import * as StoreRepo from '@/repositories/store.repo'
 import * as UserAccessRepo from '@/repositories/user-access.repo'
 import * as AuditLogsService from '@/services/audit-logs.service'
 import * as AutomationService from '@/services/automation.service'
@@ -60,7 +61,18 @@ import * as Settlement from '@/services/settlement.service'
 import * as StockLedger from '@/services/stock-ledger.service'
 import * as UserService from '@/services/user.service'
 import { parseGetCurrency, parseGetOrderItems, parseGetOrderPayments, parseGetOrders } from '@/types/'
-import { assertAccountCapability, assertEntityCapability, drawHr, getEntityIdsForUser, getHardcodeData, getInvoiceProductPrice, getScopeIdsForUser, HttpError } from '@/utils'
+import {
+  assertAccountCapability,
+  assertEntityCapability,
+  assertScopeAccess,
+  drawHr,
+  getEntityIdsForUser,
+  getHardcodeData,
+  getInvoiceProductPrice,
+  getScopeIdsForUser,
+  HttpError,
+  restrictScopeIds,
+} from '@/utils'
 import { fromMinor, toMinor } from '@/utils/money'
 
 type PDFDoc = PDFKit.PDFDocument
@@ -68,6 +80,17 @@ type PDFDoc = PDFKit.PDFDocument
 export async function get({ payload, user }: { payload: GetOrdersPayload, user: AuthUser }): Promise<GetOrdersResponse> {
   const hasProfitPermission = await UserService.checkPermission('order.profit', user.id)
   const access = await UserAccessRepo.getScopesByUserId(user.id)
+
+  let warehouseIds = getEntityIdsForUser(access, 'warehouses', user)
+  if (payload.filters?.storeId != null && payload.filters.storeId !== '') {
+    assertScopeAccess(access, 'storeIds', payload.filters.storeId, {
+      isAdmin: user.permissions.includes('other.admin'),
+    })
+    const resources = await StoreRepo.getResourceIds(payload.filters.storeId)
+    if (!resources)
+      throw new HttpError(404, 'Store not found', 'STORE_NOT_FOUND')
+    warehouseIds = restrictScopeIds(warehouseIds, resources.warehouseIds)
+  }
 
   const { items, total, page, pageSize } = await OrderRepository.list({
     payload: {
@@ -77,7 +100,7 @@ export async function get({ payload, user }: { payload: GetOrdersPayload, user: 
       hasProfitPermission,
     },
     options: {
-      warehouseIds: getEntityIdsForUser(access, 'warehouses', user),
+      warehouseIds,
       deliveryServiceIds: getScopeIdsForUser(access, 'deliveryServiceIds', user),
       orderSourceIds: getScopeIdsForUser(access, 'orderSourceIds', user),
       orderStatusIds: getScopeIdsForUser(access, 'orderStatusIds', user),

@@ -44,6 +44,7 @@ const emptyStatistics: StatisticsDTO = {
 
 interface OrderStatisticFilters extends Record<string, unknown> {
   date: DateRange
+  storeId?: string
   cashregister: string[]
   cashregisterAccount: string[]
 }
@@ -58,6 +59,7 @@ interface OrderStatisticContextType {
 
 interface OrderStatisticFormValues {
   date: DateRange
+  storeId?: string
   cashregister?: string[]
   cashregisterAccount?: string[]
 }
@@ -75,6 +77,7 @@ export function OrderStatisticProvider({ children }: { children: ReactNode }) {
         from: from ?? defaultFilters.date.from,
         to: to ?? defaultFilters.date.to,
       },
+      storeId: params.get('storeId') ?? undefined,
       cashregister: parseQueryCsv(params.get('cashregister')),
       cashregisterAccount: parseQueryCsv(params.get('cashregisterAccount')),
     }
@@ -86,6 +89,7 @@ export function OrderStatisticProvider({ children }: { children: ReactNode }) {
   ) => {
     setQueryParam(params, 'dateFrom', next.date?.from?.toISOString() ?? null)
     setQueryParam(params, 'dateTo', next.date?.to?.toISOString() ?? null)
+    setQueryParam(params, 'storeId', next.storeId ?? '')
     setQueryParamCsv(params, 'cashregister', next.cashregister ?? [])
     setQueryParamCsv(params, 'cashregisterAccount', next.cashregisterAccount ?? [])
   }, [])
@@ -110,6 +114,7 @@ export function OrderStatisticProvider({ children }: { children: ReactNode }) {
   const onSubmit = useCallback((data: OrderStatisticFormValues) => {
     setFilters({
       date: data.date,
+      storeId: data.storeId || undefined,
       cashregister: data.cashregister ?? [],
       cashregisterAccount: data.cashregisterAccount ?? [],
     })
@@ -121,6 +126,7 @@ export function OrderStatisticProvider({ children }: { children: ReactNode }) {
     resolver: zodResolver(formSchema) as Resolver<OrderStatisticFormValues>,
     defaultValues: {
       date: filters.date,
+      storeId: filters.storeId,
       cashregister: filters.cashregister,
       cashregisterAccount: filters.cashregisterAccount,
     },
@@ -129,6 +135,7 @@ export function OrderStatisticProvider({ children }: { children: ReactNode }) {
   const filtersKey = [
     filters.date.from?.toISOString() ?? '',
     filters.date.to?.toISOString() ?? '',
+    filters.storeId ?? '',
     filters.cashregister.join(','),
     filters.cashregisterAccount.join(','),
   ].join('|')
@@ -136,6 +143,7 @@ export function OrderStatisticProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     form.reset({
       date: filters.date,
+      storeId: filters.storeId,
       cashregister: filters.cashregister,
       cashregisterAccount: filters.cashregisterAccount,
     })
@@ -170,6 +178,7 @@ function createOrderStatisticFilterSchema() {
       from: z.date().optional(),
       to: z.date().optional(),
     }),
+    storeId: z.string().optional(),
     cashregister: z.array(z.string()).optional(),
     cashregisterAccount: z.array(z.string()).optional(),
   })

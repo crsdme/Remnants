@@ -32,6 +32,12 @@ export interface ProfileFormValues {
   earlyAmountMajor: string
   lateEnabled: boolean
   lateAmountMajor: string
+  salesEnabled: boolean
+  salesType: 'fixed' | 'percent'
+  salesAmountMajor: string
+  salesPercent: string
+  salesCashregisterIds: string[]
+  salesAccountIds: string[]
 }
 
 interface ProfileContextValue {
@@ -39,8 +45,7 @@ interface ProfileContextValue {
   isOwnProfile: boolean
   year: number
   month: number
-  setYear: (year: number) => void
-  setMonth: (month: number) => void
+  setPeriod: (next: { year: number, month: number }) => void
   summary: UserProfileSummaryDTO | null
   currencySymbol: string
   isLoading: boolean
@@ -82,6 +87,11 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
   const now = new Date()
   const [year, setYear] = useState(now.getFullYear())
   const [month, setMonth] = useState(now.getMonth() + 1)
+
+  const setPeriod = useCallback((next: { year: number, month: number }) => {
+    setYear(next.year)
+    setMonth(next.month)
+  }, [])
   const [selectedDay, setSelectedDay] = useState<string | null>(null)
   const [daySheetOpen, setDaySheetOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -198,6 +208,14 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
         amountMinor: toMinor(Number(values.lateAmountMajor) || 0),
         graceMinutes: 0,
       },
+      salesBonus: {
+        enabled: values.salesEnabled,
+        type: values.salesType,
+        amountMinor: toMinor(Number(values.salesAmountMajor) || 0),
+        percent: Number(values.salesPercent) || 0,
+        cashregisterIds: values.salesCashregisterIds,
+        accountIds: values.salesAccountIds,
+      },
     }
 
     try {
@@ -234,8 +252,7 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
     isOwnProfile,
     year,
     month,
-    setYear,
-    setMonth,
+    setPeriod,
     summary,
     currencySymbol,
     isLoading: isLoading && !summary,
@@ -269,6 +286,7 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
     isOwnProfile,
     year,
     month,
+    setPeriod,
     summary,
     currencySymbol,
     isLoading,

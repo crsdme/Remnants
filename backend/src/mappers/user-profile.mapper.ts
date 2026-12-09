@@ -10,6 +10,7 @@ export function mapUserProfileToDTO(profile: UserProfileDB | {
   salary: UserProfileDTO['salary']
   earlyBonus: UserProfileDTO['earlyBonus']
   latePenalty: UserProfileDTO['latePenalty']
+  salesBonus?: UserProfileDTO['salesBonus']
   createdAt: Date
   updatedAt: Date
 }): UserProfileDTO {
@@ -37,6 +38,14 @@ export function mapUserProfileToDTO(profile: UserProfileDB | {
       enabled: profile.latePenalty?.enabled ?? false,
       amountMinor: profile.latePenalty?.amountMinor ?? 0,
       graceMinutes: profile.latePenalty?.graceMinutes ?? 0,
+    },
+    salesBonus: {
+      enabled: profile.salesBonus?.enabled ?? false,
+      type: profile.salesBonus?.type ?? 'percent',
+      amountMinor: (profile.salesBonus?.amountMinor ?? 0) as UserProfileDTO['salesBonus']['amountMinor'],
+      percent: profile.salesBonus?.percent ?? 0,
+      cashregisterIds: profile.salesBonus?.cashregisterIds ?? [],
+      accountIds: profile.salesBonus?.accountIds ?? [],
     },
     createdAt: profile.createdAt,
     updatedAt: profile.updatedAt,

@@ -107,6 +107,7 @@ const UserAccessSchema: Schema = new Schema(
       type: [cashregisterAccessEntrySchema],
       default: [],
     },
+    storeIds: refIdArray('store'),
     siteIds: refIdArray('site'),
     expenseCategoryIds: refIdArray('expense-category'),
     cashregisterAccountIds: refIdArray('cashregister-account'),

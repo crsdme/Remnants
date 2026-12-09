@@ -33,6 +33,7 @@ import siteRoutes from './site.route'
 import statisticRoutes from './statistic.route'
 import stockLotRoutes from './stock-lot.route'
 import stockMoveRoutes from './stock-move.route'
+import storeRoutes from './store.route'
 import supplierRoutes from './supplier.route'
 import testRoutes from './test.route'
 import unitRoutes from './unit.route'
@@ -64,6 +65,7 @@ router.use('/product-properties-groups', productPropertyGroupRoutes)
 router.use('/product-properties', productPropertyRoutes)
 router.use('/product-properties-options', productPropertyOptionRoutes)
 router.use('/warehouses', warehouseRoutes)
+router.use('/stores', storeRoutes)
 router.use('/barcodes', barcodeRoutes)
 router.use('/money-transactions', moneyTransactionRoutes)
 router.use('/cashregisters', cashregisterRoutes)

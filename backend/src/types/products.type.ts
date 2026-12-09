@@ -46,7 +46,7 @@ export type BatchProductsPayload = z.output<typeof batchProductSchema>
 
 export type ImportProductsPayload = z.output<typeof importProductsBodySchema> & { file: Express.Multer.File }
 
-export type PreviewImportProductsPayload = { file: Express.Multer.File }
+export interface PreviewImportProductsPayload { file: Express.Multer.File }
 
 export type ExportProductsPayload = z.output<typeof exportProductsSchema>
 

@@ -128,7 +128,10 @@ export function useColumns() {
                     <Badge key={param} variant="outline">{resolveParamLabel(maps, condition.field, param)}</Badge>
                   ))}
                   {(condition.params?.length ?? 0) > 2 && (
-                    <Badge variant="outline">+{(condition.params?.length ?? 0) - 2}</Badge>
+                    <Badge variant="outline">
+                      +
+                      {(condition.params?.length ?? 0) - 2}
+                    </Badge>
                   )}
                 </div>
               ))}

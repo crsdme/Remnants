@@ -3,6 +3,7 @@ import { enUS, ru, uk } from 'date-fns/locale'
 export const DATE_LOCALE_MAP = {
   en: enUS,
   ru,
+  ua: uk,
   uk,
 }
 
@@ -119,9 +120,10 @@ export const NAV_MENU_ITEMS = [
   {
     id: 'users',
     icon: 'Users',
-    permissions: ['user.page', 'timetable.page', 'userRole.page'],
+    permissions: ['user.page', 'timetable.page', 'userRole.page', 'workShift.edit', 'userProfile.read'],
     items: [
       { id: 'users', url: '/users', permissions: ['user.page'] },
+      { id: 'storeTeamCalendar', url: '/users/team-calendar', permissions: ['workShift.edit', 'userProfile.read'] },
       // { id: 'timetable', url: '/users/timetable', permissions: ['timetable.page'] },
       { id: 'userRoles', url: '/users/roles', permissions: ['userRole.page'] },
     ],
@@ -129,7 +131,7 @@ export const NAV_MENU_ITEMS = [
   {
     id: 'settings',
     icon: 'Settings',
-    permissions: ['settings.page', 'language.page', 'currency.page', 'source.page', 'orderStatus.page', 'productStockStatus.page', 'deliveryService.page', 'unit.page', 'log.page'],
+    permissions: ['settings.page', 'language.page', 'currency.page', 'source.page', 'orderStatus.page', 'productStockStatus.page', 'deliveryService.page', 'unit.page', 'log.page', 'store.page'],
     items: [
       { id: 'automations', url: '/settings/automations', permissions: ['automation.page'] },
       { id: 'currencies', url: '/settings/currencies', permissions: ['currency.page'] },
@@ -144,6 +146,7 @@ export const NAV_MENU_ITEMS = [
       { id: 'orderStatuses', url: '/settings/order-statuses', permissions: ['orderStatus.page'] },
       { id: 'productStockStatuses', url: '/settings/product-stock-statuses', permissions: ['productStockStatus.page'] },
       { id: 'expenseCategories', url: '/settings/expense-categories', permissions: ['expenseCategory.page'] },
+      { id: 'stores', url: '/settings/stores', permissions: ['store.page'] },
       { id: 'settings', url: '/settings', permissions: ['settings.page'] },
       { id: 'sites', url: '/settings/sites', permissions: ['site.page'] },
       { id: 'units', url: '/settings/units', permissions: ['unit.page'] },
@@ -349,6 +352,11 @@ export const USER_ROLE_PERMISSIONS = [
   {
     section: 'warehouse',
     groups: [
+      {
+        group: 'store',
+        dependencies: ['language.read', 'warehouse.read', 'cashregister.read'],
+        permissions: ['store.page', 'store.read', 'store.create', 'store.edit', 'store.remove'],
+      },
       {
         group: 'warehouse',
         dependencies: ['language.read'],

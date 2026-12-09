@@ -1,8 +1,9 @@
 import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table'
 import { useState } from 'react'
 
-import { useOrderQuery, useOrderStatusQuery } from '@/api/hooks'
+import { useOrderQuery, useOrderStatusQuery, useStoreOptions } from '@/api/hooks'
 import { AdvancedFilters, ColumnVisibilityMenu, TablePagination, TableSelectionDropdown } from '@/components'
+import { AsyncSelectNew } from '@/components/AsyncSelectNew'
 import { Separator, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tabs, TabsList, TabsTrigger } from '@/components/ui'
 import { useThemeContext } from '@/contexts'
 import { hexToRgba } from '@/utils/helpers'
@@ -27,6 +28,7 @@ interface OrderListFilters extends Record<string, unknown> {
   orderStatus?: string[]
   search?: string
   seq?: string
+  storeId?: string
   warehouse?: string
   deliveryService?: string
   orderSource?: string
@@ -46,6 +48,7 @@ function readDateRange(from?: string, to?: string): DateRangeFilter | undefined 
 export function DataTable() {
   const { t, language } = useLocale()
   const { theme } = useThemeContext()
+  const loadStoreOptions = useStoreOptions()
 
   const [columnVisibility, setColumnVisibility] = useState({})
   const [rowSelection, setRowSelection] = useState({})
@@ -65,6 +68,7 @@ export function DataTable() {
         ...(orderStatus.length ? { orderStatus } : {}),
         search: params.get('search'),
         seq: params.get('seq'),
+        storeId: params.get('storeId') ?? undefined,
         warehouse: params.get('warehouse'),
         deliveryService: params.get('deliveryService'),
         orderSource: params.get('orderSource'),
@@ -77,6 +81,7 @@ export function DataTable() {
       setQueryParamCsv(params, 'orderStatus', next.orderStatus ?? [])
       setQueryParam(params, 'search', next.search ?? '')
       setQueryParam(params, 'seq', next.seq ?? '')
+      setQueryParam(params, 'storeId', next.storeId ?? '')
       setQueryParam(params, 'warehouse', next.warehouse ?? '')
       setQueryParam(params, 'deliveryService', next.deliveryService ?? '')
       setQueryParam(params, 'orderSource', next.orderSource ?? '')
@@ -130,6 +135,7 @@ export function DataTable() {
 
   const advancedFiltersSubmit = (items: { column: string, value: unknown }[]) => {
     setFilters({
+      storeId: filters.storeId,
       warehouse: '',
       deliveryService: '',
       orderSource: '',
@@ -144,6 +150,7 @@ export function DataTable() {
     setFilters({
       search: '',
       seq: '',
+      storeId: undefined,
       warehouse: '',
       deliveryService: '',
       orderSource: '',
@@ -233,6 +240,22 @@ export function DataTable() {
             onCancel={advancedFiltersCancel}
           />
           <Separator orientation="vertical" className="min-h-6 max-md:hidden" />
+          <div className="min-w-45">
+            <AsyncSelectNew
+              value={filters.storeId ?? ''}
+              loadOptions={loadStoreOptions}
+              renderOption={e => e.names[language]}
+              getDisplayValue={e => e.names[language]}
+              getOptionValue={e => e.id}
+              placeholder={t('page.orders.filter.store')}
+              clearable
+              isForm={false}
+              onChange={value => setFilters({
+                ...filters,
+                storeId: typeof value === 'string' && value ? value : undefined,
+              })}
+            />
+          </div>
           <DataTableFilters filters={filters} setFilters={setFilters} />
         </div>
         <div className="flex gap-2">
