@@ -64,12 +64,12 @@ function SortableFileItem({ file, onDelete, isLoading, readOnly }: SortableFileI
   const showImage = isImageType(file.type, file.name) && Boolean(file.preview)
 
   return (
-    <div ref={setNodeRef} style={style} className="flex items-center gap-3 rounded-lg border bg-background p-2">
+    <div ref={setNodeRef} style={style} className="flex min-w-0 items-center gap-3 rounded-lg border bg-background p-2">
       {!readOnly && (
         <div
           {...attributes}
           {...listeners}
-          className={cn('cursor-grab rounded p-1 hover:bg-muted active:cursor-grabbing', isLoading && 'cursor-not-allowed')}
+          className={cn('shrink-0 cursor-grab rounded p-1 hover:bg-muted active:cursor-grabbing', isLoading && 'cursor-not-allowed')}
         >
           <GripVertical className="h-4 w-4 text-muted-foreground" />
         </div>
@@ -92,20 +92,21 @@ function SortableFileItem({ file, onDelete, isLoading, readOnly }: SortableFileI
             )}
       </div>
 
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 overflow-hidden">
         {file.path && !file.isNew
           ? (
               <a
                 href={file.path}
                 target="_blank"
                 rel="noreferrer"
-                className="block w-[70%] truncate text-sm font-medium text-primary hover:underline"
+                className="block truncate text-sm font-medium text-primary hover:underline"
+                title={file.name}
               >
                 {file.name}
               </a>
             )
           : (
-              <p className="w-[70%] truncate text-sm font-medium">{file.name}</p>
+              <p className="truncate text-sm font-medium" title={file.name}>{file.name}</p>
             )}
       </div>
 
@@ -301,7 +302,7 @@ export function FileUploadDnd({
 
   if (variant === 'dropzone') {
     return (
-      <div>
+      <div className="min-w-0">
         <input
           type="file"
           multiple
@@ -356,7 +357,7 @@ export function FileUploadDnd({
   }
 
   return (
-    <div>
+    <div className="min-w-0">
       <input
         type="file"
         multiple

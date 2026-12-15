@@ -59,14 +59,14 @@ export function ActionBar() {
                 </Button>
               </SheetTrigger>
             )}
-            <SheetContent className="sm:max-w-xl w-full overflow-y-auto" side="right">
+            <SheetContent className="sm:max-w-xl w-full overflow-y-auto overflow-x-hidden" side="right">
               <SheetHeader>
                 <SheetTitle>{t(`page.products.form.title.${isEdit ? 'edit' : 'create'}`)}</SheetTitle>
                 <SheetDescription>
                   {t(`page.products.form.description.${isEdit ? 'edit' : 'create'}`)}
                 </SheetDescription>
               </SheetHeader>
-              <div className="w-full pb-4 px-4">
+              <div className="w-full min-w-0 pb-4 px-4">
                 <ProductForm />
               </div>
             </SheetContent>
