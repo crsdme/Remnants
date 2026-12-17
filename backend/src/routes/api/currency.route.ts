@@ -1,72 +1,68 @@
-import { Router } from 'express'
-import * as CurrencyController from '../../controllers/currency.controller'
-import { uploadMiddleware, validateBodyRequest, validateQueryRequest, validateUpload } from '../../middleware'
-import { checkPermissions } from '../../middleware/permission.middleware'
+import type { RequestHandler } from 'express'
 import {
-  batchCurrencySchema,
+  createCurrencyResponseSchema,
   createCurrencySchema,
-  duplicateCurrencySchema,
+  editCurrencyResponseSchema,
   editCurrencySchema,
+  editExchangeRateResponseSchema,
   editExchangeRateSchema,
+  getCurrenciesResponseSchema,
   getCurrencySchema,
+  getExchangeRatesResponseSchema,
   getExchangeRatesSchema,
+  removeCurrenciesResponseSchema,
   removeCurrencySchema,
-} from '../../schemas/currency.schema'
+} from '@remnant/shared'
+import { Router } from 'express'
+import * as CurrencyController from '@/controllers/currency.controller'
+import { checkPermissions, validateBodyRequest, validateQueryRequest, validateResponse } from '@/middleware'
 
 const router = Router()
 
 router.get(
   '/get',
   validateQueryRequest(getCurrencySchema),
-  CurrencyController.get,
+  validateResponse(getCurrenciesResponseSchema),
+  CurrencyController.get as RequestHandler,
 )
+
 router.get(
   '/get-exchange-rates',
   validateQueryRequest(getExchangeRatesSchema),
-  CurrencyController.getExchangeRates,
+  validateResponse(getExchangeRatesResponseSchema),
+  CurrencyController.getExchangeRates as RequestHandler,
 )
+
 router.post(
   '/create',
   validateBodyRequest(createCurrencySchema),
   checkPermissions('currency.create'),
-  CurrencyController.create,
+  validateResponse(createCurrencyResponseSchema),
+  CurrencyController.create as RequestHandler,
 )
+
 router.post(
   '/edit',
   validateBodyRequest(editCurrencySchema),
   checkPermissions('currency.edit'),
-  CurrencyController.edit,
+  validateResponse(editCurrencyResponseSchema),
+  CurrencyController.edit as RequestHandler,
 )
+
 router.post(
   '/edit-exchange-rate',
   validateBodyRequest(editExchangeRateSchema),
   checkPermissions('exchange-rate.edit'),
-  CurrencyController.editExchangeRate,
+  validateResponse(editExchangeRateResponseSchema),
+  CurrencyController.editExchangeRate as RequestHandler,
 )
+
 router.post(
   '/remove',
   validateBodyRequest(removeCurrencySchema),
   checkPermissions('currency.remove'),
-  CurrencyController.remove,
-)
-router.post(
-  '/batch',
-  validateBodyRequest(batchCurrencySchema),
-  checkPermissions('currency.batch'),
-  CurrencyController.batch,
-)
-router.post(
-  '/import',
-  uploadMiddleware({ fieldName: 'file', storageKey: 'import' }),
-  validateUpload('file'),
-  checkPermissions('currency.import'),
-  CurrencyController.importHandler,
-)
-router.post(
-  '/duplicate',
-  validateBodyRequest(duplicateCurrencySchema),
-  checkPermissions('currency.duplicate'),
-  CurrencyController.duplicate,
+  validateResponse(removeCurrenciesResponseSchema),
+  CurrencyController.remove as RequestHandler,
 )
 
 export default router

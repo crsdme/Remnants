@@ -1,81 +1,40 @@
-import type { SUPPORTED_LANGUAGES_TYPE } from '../config/constants'
-import type { Code, DateRange, IdType, LanguageString, Message, Pagination, Sorter, Status } from './common.type'
+import type {
+  WarehouseDTO,
+} from '@remnant/shared'
+import type { z } from 'zod'
+import type { warehouseDBSchema } from '../schemas'
+import {
+  createWarehousesSchema,
+  editWarehousesSchema,
+  getWarehousesSchema,
+  removeWarehousesSchema,
+} from '@remnant/shared'
 
-export interface Warehouse {
-  id: IdType
-  names: LanguageString
-  priority: number
-  active: boolean
-  removed: boolean
-  createdAt: Date
-  updatedAt: Date
+export type WarehouseDB = z.infer<typeof warehouseDBSchema>
+
+export type GetWarehousesPayload = z.output<typeof getWarehousesSchema>
+export function parseGetWarehouses(x: unknown): GetWarehousesPayload {
+  return getWarehousesSchema.parse(x)
 }
 
-export interface getWarehousesResult {
-  status: Status
-  code: Code
-  message: Message
-  warehouses: Warehouse[]
-  warehousesCount: number
+export type CreateWarehousePayload = z.output<typeof createWarehousesSchema>
+export function parseCreateWarehouse(x: unknown): CreateWarehousePayload {
+  return createWarehousesSchema.parse(x)
 }
 
-export interface getWarehousesFilters {
-  ids?: IdType[]
-  names: LanguageString
-  language: SUPPORTED_LANGUAGES_TYPE
-  priority: number
-  active: boolean
-  createdAt: DateRange
-  updatedAt: DateRange
+export type EditWarehousePayload = z.output<typeof editWarehousesSchema>
+export function parseEditWarehouse(x: unknown): EditWarehousePayload {
+  return editWarehousesSchema.parse(x)
 }
 
-export interface getWarehousesSorters {
-  names: Sorter
-  priority: Sorter
-  active: Sorter
-  updatedAt: Sorter
-  createdAt: Sorter
+export type RemoveWarehousesPayload = z.output<typeof removeWarehousesSchema>
+export function parseRemoveWarehouses(x: unknown): RemoveWarehousesPayload {
+  return removeWarehousesSchema.parse(x)
 }
 
-export interface getWarehousesParams {
-  filters?: Partial<getWarehousesFilters>
-  sorters?: Partial<getWarehousesSorters>
-  pagination?: Partial<Pagination>
-}
+export type GetWarehousesRepoPayload = GetWarehousesPayload
+export interface GetWarehousesRepoResult { items: WarehouseDTO[], total: number, page: number, pageSize: number }
 
-export interface createWarehousesResult {
-  status: Status
-  code: Code
-  message: Message
-  warehouse: Warehouse
-}
+export type CreateWarehouseRepoPayload = CreateWarehousePayload
 
-export interface createWarehousesParams {
-  names: LanguageString
-  priority?: number
-  active: boolean
-}
-
-export interface editWarehousesResult {
-  status: Status
-  code: Code
-  message: Message
-  warehouse: Warehouse
-}
-
-export interface editWarehousesParams {
-  id: IdType
-  names: LanguageString
-  priority?: number
-  active: boolean
-}
-
-export interface removeWarehousesResult {
-  status: Status
-  code: Code
-  message: Message
-}
-
-export interface removeWarehousesParams {
-  ids: IdType[]
-}
+export type EditWarehouseRepoPayload = EditWarehousePayload

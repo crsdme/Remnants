@@ -1,81 +1,48 @@
-import type { ColumnSort } from '@tanstack/react-table'
+import type { ProductPopulatedDTO } from '@remnant/shared'
+import type { Row } from '@tanstack/react-table'
 import { flexRender, getCoreRowModel, getExpandedRowModel, useReactTable } from '@tanstack/react-table'
 import { Warehouse } from 'lucide-react'
-import { Fragment, useEffect, useMemo, useState } from 'react'
 
-import { useTranslation } from 'react-i18next'
+import { Fragment, useEffect, useState } from 'react'
 import { useLanguageQuery, useProductQuery, useWarehouseQuery } from '@/api/hooks'
-import { AdvancedFilters, AdvancedSorters, BatchEdit, ColumnVisibilityMenu, PermissionGate, TablePagination, TableSelectionDropdown } from '@/components'
+import { AdvancedFilters, BatchEdit, ColumnVisibilityMenu, PermissionGate, TablePagination, TableSelectionDropdown } from '@/components'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Separator, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui'
-import { useProductContext } from '@/contexts/ProductContext'
 
-import { useDebounceCallback } from '@/utils/hooks'
+import { useLocale } from '@/utils/hooks'
+import { useProductContext } from '../context'
 import { useColumns } from './columns'
 import { DataTableFilters } from './data-table-filters'
 
 export function DataTable() {
-  const { t, i18n } = useTranslation()
+  const { t, language } = useLocale()
   const productContext = useProductContext()
-
-  const filtersInitialState = {
-    names: '',
-    symbols: '',
-    priority: undefined,
-    active: [],
-    createdAt: { from: undefined, to: undefined },
-  }
-
   const [columnVisibility, setColumnVisibility] = useState({})
   const [rowSelection, setRowSelection] = useState({})
-  const [sorting, setSorting] = useState<ColumnSort[]>([])
   const [batchEditMode, setBatchEditMode] = useState<'filter' | 'select'>('select')
-  const [pagination, setPagination] = useState({
-    current: 1,
-    pageSize: 10,
-  })
-  const [filters, setFilters] = useState(filtersInitialState)
-  const [expanded, setExpanded] = useState({})
 
-  const sorters = useMemo(() => (
-    Object.fromEntries(sorting.map(({ id, desc }) => [id, desc ? 'desc' : 'asc']))
-  ), [sorting])
+  const {
+    pagination,
+    setPagination,
+    setSorting,
+    filters,
+    setFilters,
+    sorters,
+    sorting,
+  } = productContext.listQueryState
 
-  const { data: { products = [], productsCount = 0 } = {}, isLoading, isFetching } = useProductQuery(
-    { pagination, filters, sorters },
-    { options: {
-      select: response => ({
-        products: response.data.products,
-        productsCount: response.data.productsCount,
-      }),
-      placeholderData: prevData => prevData,
-    } },
+  const { products, productsCount, isLoading, isFetching } = useProductQuery(
+    { pagination, filters: { ...filters, language }, sorters },
   )
 
-  const { data: { languages = [] } = {} } = useLanguageQuery(
+  const { languages } = useLanguageQuery(
     { pagination: { full: true } },
-    { options: {
-      select: response => ({
-        languages: response.data.languages,
-      }),
-    } },
   )
 
-  const { data: { warehouses = [] } = {} } = useWarehouseQuery(
-    { filters: { active: [true], language: i18n.language }, pagination: { full: true } },
-    { options: {
-      select: response => ({
-        warehouses: response.data.warehouses,
-      }),
-    } },
+  const { warehouses } = useWarehouseQuery(
+    { filters: { active: [true] }, pagination: { full: true } },
   )
 
-  useEffect(() => {
-    if (!productContext.selectedWarehouse && warehouses.length > 0) {
-      productContext.setSelectedWarehouse(warehouses[0].id)
-    }
-  }, [warehouses])
-
-  const columns = useColumns()
+  const columns = useColumns({ filters })
 
   const table = useReactTable({
     data: products,
@@ -83,24 +50,26 @@ export function DataTable() {
     getCoreRowModel: getCoreRowModel(),
     onColumnVisibilityChange: setColumnVisibility,
     onRowSelectionChange: setRowSelection,
-    getExpandedRowModel: getExpandedRowModel(),
-    onExpandedChange: setExpanded,
-    // getSubRows: row => row.children,
-    getRowId: row => (row as Product).id,
     onSortingChange: setSorting,
     manualSorting: true,
+    getExpandedRowModel: getExpandedRowModel(),
+    getRowId: row => row.id,
     enableSortingRemoval: true,
     state: {
       sorting,
       columnVisibility,
       rowSelection,
-      expanded,
       pagination: {
         pageIndex: pagination.current - 1,
         pageSize: pagination.pageSize,
       },
     },
   })
+
+  useEffect(() => {
+    if (!filters.selectedWarehouse && warehouses.length > 0)
+      setFilters({ ...filters, selectedWarehouse: warehouses[0].id })
+  }, [warehouses])
 
   const renderTableHeader = () => {
     return table.getHeaderGroups().map(headerGroup => (
@@ -134,7 +103,7 @@ export function DataTable() {
     ))
   }
 
-  const renderRow = row => (
+  const renderRow = (row: Row<ProductPopulatedDTO>) => (
     <Fragment key={row.id}>
       <TableRow
         data-state={row.getIsSelected() && 'selected'}
@@ -163,16 +132,12 @@ export function DataTable() {
 
     return (
       <TableRow>
-        <TableCell colSpan={columns.length} className="h-24 text-center">
+        <TableCell colSpan={1} className="h-24 text-center">
           {t('table.noResults')}
         </TableCell>
       </TableRow>
     )
   }
-
-  const changePagination = useDebounceCallback((value: Pagination) => {
-    setPagination(state => ({ ...state, ...value }))
-  }, 50)
 
   const handleBulkExport = () => {
     productContext.exportProducts({ ids: Object.keys(rowSelection) })
@@ -184,27 +149,10 @@ export function DataTable() {
     setRowSelection({})
   }
 
-  const handleBulkDuplicate = () => {
-    productContext.duplicateProducts({ ids: Object.keys(rowSelection) })
-    setRowSelection({})
-  }
-
-  const advancedFiltersSubmit = (filters) => {
-    const filterValues = Object.fromEntries(filters.map(({ column, value }) => [column, value]))
-    setFilters(state => ({
-      ...state,
-      ...filterValues,
-    }))
-  }
-
-  const advancedFiltersCancel = () => {
-    setFilters(filtersInitialState)
-  }
-
-  const handleBatchSubmit = (data) => {
+  const handleBatchSubmit = (data: any) => {
     const selectedCategories = Object.keys(rowSelection)
 
-    const params = data.map(item => ({
+    const params = data.map((item: any) => ({
       column: item.column,
       value: item.value,
     }))
@@ -221,17 +169,38 @@ export function DataTable() {
     setBatchEditMode(status)
   }
 
-  const advancedSortersSubmit = (sorters) => {
-    const mapedSorters = sorters.map(({ column, value }) => ({
-      id: column,
-      desc: value === 'desc',
-    }))
-
-    setSorting(mapedSorters)
+  const advancedFiltersSubmit = (items: { column: string, value: unknown }[]) => {
+    setFilters({
+      seq: undefined,
+      names: undefined,
+      price: undefined,
+      purchasePrice: undefined,
+      currency: undefined,
+      purchaseCurrency: undefined,
+      unit: undefined,
+      categories: undefined,
+      productPropertiesGroup: undefined,
+      createdAt: undefined,
+      updatedAt: undefined,
+      ...Object.fromEntries(items.map(({ column, value }) => [column, value])),
+    })
   }
 
-  const advancedSortersCancel = () => {
-    setSorting([])
+  const advancedFiltersCancel = () => {
+    setFilters({
+      search: '',
+      seq: undefined,
+      names: undefined,
+      price: undefined,
+      purchasePrice: undefined,
+      currency: undefined,
+      purchaseCurrency: undefined,
+      unit: undefined,
+      categories: undefined,
+      productPropertiesGroup: undefined,
+      createdAt: undefined,
+      updatedAt: undefined,
+    })
   }
 
   return (
@@ -240,15 +209,11 @@ export function DataTable() {
         <div className="flex flex-wrap gap-2 items-center">
           <AdvancedFilters
             columns={columns}
+            values={filters}
             onSubmit={advancedFiltersSubmit}
             onCancel={advancedFiltersCancel}
           />
-          <AdvancedSorters
-            columns={columns}
-            onSubmit={advancedSortersSubmit}
-            onCancel={advancedSortersCancel}
-          />
-          <PermissionGate permission="category.batchEdit">
+          <PermissionGate permission="product.batchEdit">
             <BatchEdit
               columns={columns}
               languages={languages}
@@ -257,30 +222,35 @@ export function DataTable() {
             />
           </PermissionGate>
           <Separator orientation="vertical" className="min-h-6 max-md:hidden" />
-          <DataTableFilters filters={filters} setFilters={setFilters} />
-          <Select
-            value={productContext.selectedWarehouse}
-            onValueChange={productContext.setSelectedWarehouse}
-          >
-            <SelectTrigger className="w-[150px]">
-              <Warehouse className="h-4 w-4 text-gray-400" />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {warehouses.map(warehouse => (
-                <SelectItem key={warehouse.id} value={warehouse.id}>
-                  {warehouse.names[i18n.language]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <DataTableFilters filters={filters} setFilters={v => setFilters({ ...filters, ...v })} />
+          {warehouses.length > 0 && (
+            <Select
+              value={filters.selectedWarehouse}
+              onValueChange={(v) => {
+                setFilters({ ...filters, selectedWarehouse: v })
+              }}
+            >
+              <SelectTrigger className="w-[150px]">
+                <Warehouse className="h-4 w-4 text-gray-400" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {warehouses.map(warehouse => (
+                  <SelectItem key={warehouse.id} value={warehouse.id}>
+                    {warehouse.names[language]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
         </div>
         <div className="flex gap-2">
           <TableSelectionDropdown
             selectedCount={Object.keys(rowSelection).length}
             onExport={handleBulkExport}
+            exportPermission="product.export"
             onRemove={handleBulkRemove}
-            onDuplicate={handleBulkDuplicate}
+            removePermission="product.remove"
           />
           <ColumnVisibilityMenu
             table={table}
@@ -297,7 +267,7 @@ export function DataTable() {
       <TablePagination
         pagination={pagination}
         totalPages={Math.ceil(productsCount / pagination.pageSize)}
-        changePagination={changePagination}
+        changePagination={setPagination}
         selectedCount={Object.keys(rowSelection).length}
         totalCount={productsCount}
       />

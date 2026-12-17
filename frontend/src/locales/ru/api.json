@@ -1,4 +1,49 @@
 {
+  "error.title.undefined": "Неизвестная ошибка",
+  "error.description.undefined": "Произошла неизвестная ошибка",
+
+  "error.title.NOVA_POSHTA_API_KEY_REQUIRED": "Нет ключа API Новой Почты",
+  "error.description.NOVA_POSHTA_API_KEY_REQUIRED": "Сохраните настоящий API-ключ в службе доставки. Тестовый ключ из seed не ищет города и не печатает",
+
+  "error.title.NOVA_POSHTA_CITY_REQUIRED": "Нужен город",
+  "error.description.NOVA_POSHTA_CITY_REQUIRED": "Выберите город из списка Новой Почты, затем отделение",
+
+  "error.title.NOVA_POSHTA_API_ERROR": "Ошибка Новой Почты",
+  "error.description.NOVA_POSHTA_API_ERROR": "Новая Почта отклонила запрос",
+
+  "error.title.NOVA_POSHTA_REQUEST_FAILED": "Новая Почта недоступна",
+  "error.description.NOVA_POSHTA_REQUEST_FAILED": "Не удалось связаться с Новой Почтой. Попробуйте позже",
+
+  "error.title.NOVA_POSHTA_SENDER_NOT_FOUND": "Отправитель Новой Почты не найден",
+  "error.description.NOVA_POSHTA_SENDER_NOT_FOUND": "Проверьте ключ API и кабинет отправителя в настройках",
+
+  "error.title.NOVA_POSHTA_RECIPIENT_FAILED": "Не удалось создать получателя",
+  "error.description.NOVA_POSHTA_RECIPIENT_FAILED": "Проверьте имя и телефон получателя",
+
+  "error.title.NOVA_POSHTA_SHIPMENT_FAILED": "Не удалось создать ТТН",
+  "error.description.NOVA_POSHTA_SHIPMENT_FAILED": "Новая Почта не вернула номер накладной",
+
+  "error.title.NOVA_POSHTA_LABEL_FAILED": "Не удалось напечатать этикетку",
+  "error.description.NOVA_POSHTA_LABEL_FAILED": "Новая Почта не вернула PDF-стикер",
+
+  "error.title.DELIVERY_DETAILS_REQUIRED": "Не заполнена доставка",
+  "error.description.DELIVERY_DETAILS_REQUIRED": "Укажите получателя, город и отделение перед созданием ТТН",
+
+  "error.title.SHIPMENT_NOT_SUPPORTED": "ТТН недоступна",
+  "error.description.SHIPMENT_NOT_SUPPORTED": "Эта служба доставки не поддерживает создание накладной",
+
+  "error.title.SHIPMENT_ALREADY_EXISTS": "ТТН уже создана",
+  "error.description.SHIPMENT_ALREADY_EXISTS": "У этого заказа уже есть номер накладной",
+
+  "error.title.SHIPMENT_NOT_CREATED": "ТТН ещё нет",
+  "error.description.SHIPMENT_NOT_CREATED": "Сначала создайте ТТН, затем печатайте этикетку",
+
+  "error.title.SHIPMENT_NOT_FOUND": "ТТН не найдена",
+  "error.description.SHIPMENT_NOT_FOUND": "Новая Почта не знает документ с этим номером",
+
+  "response.title.DELIVERY_SHIPMENT_LOOKED_UP": "Данные ТТН подставлены",
+  "response.description.DELIVERY_SHIPMENT_LOOKED_UP": "Получатель и посылка заполнены из Новой Почты",
+
   "response.title.LANGUAGES_FETCHED": "Языки получены",
   "response.description.LANGUAGES_FETCHED": "Список языков успешно получен",
 
@@ -257,6 +302,27 @@
   "response.title.WAREHOUSES_FETCHED": "Склады получены",
   "response.description.WAREHOUSES_FETCHED": "Список складов успешно получен",
 
+  "response.title.STORES_FETCHED": "Магазины загружены",
+  "response.description.STORES_FETCHED": "Список магазинов загружен",
+  "response.title.STORE_TEAM_CALENDAR_FETCHED": "Календарь команды загружен",
+  "response.description.STORE_TEAM_CALENDAR_FETCHED": "Календарь команды магазина загружен",
+  "error.title.STORE_NOT_FOUND": "Магазин не найден",
+  "error.description.STORE_NOT_FOUND": "Выбранный магазин не найден",
+  "response.title.STORE_CREATED": "Магазин создан",
+  "response.description.STORE_CREATED": "Новый магазин был создан",
+  "response.title.STORE_EDITED": "Магазин обновлен",
+  "response.description.STORE_EDITED": "Магазин был обновлен",
+  "response.title.STORES_REMOVED": "Магазины удалены",
+  "response.description.STORES_REMOVED": "Магазины были удалены",
+  "error.title.STORE_NOT_EDITED": "Магазин не обновлен",
+  "error.description.STORE_NOT_EDITED": "Не удалось обновить магазин",
+  "error.title.STORE_NOT_REMOVED": "Магазин не удален",
+  "error.description.STORE_NOT_REMOVED": "Не удалось удалить магазин",
+  "error.title.WAREHOUSE_NOT_FOUND": "Склад не найден",
+  "error.description.WAREHOUSE_NOT_FOUND": "Один или несколько складов не найдены",
+  "error.title.CASHREGISTER_NOT_FOUND": "Касса не найдена",
+  "error.description.CASHREGISTER_NOT_FOUND": "Одна или несколько касс не найдены",
+
   "response.title.WAREHOUSE_CREATED": "Склад создан",
   "response.description.WAREHOUSE_CREATED": "Новый склад был создан",
 
@@ -320,8 +386,11 @@
   "response.title.PRODUCTS_DUPLICATED": "Товары дублированы",
   "response.description.PRODUCTS_DUPLICATED": "Товары были дублированы",
 
+  "response.title.PRODUCTS_IMPORT_PREVIEWED": "Превью импорта готово",
+  "response.description.PRODUCTS_IMPORT_PREVIEWED": "Проверьте строки перед подтверждением импорта",
+
   "response.title.PRODUCTS_IMPORTED": "Товары импортированы",
-  "response.description.PRODUCTS_IMPORTED": "Товары были импортированы успешно",
+  "response.description.PRODUCTS_IMPORTED": "Создано: {{created}}, обновлено: {{updated}}, пропущено: {{skipped}}, синхронизировано: {{synced}}, ошибок синка: {{failed}}",
 
   "response.title.PRODUCTS_EXPORTED": "Товары экспортированы",
   "response.description.PRODUCTS_EXPORTED": "Товары были экспортированы успешно",
@@ -343,6 +412,34 @@
 
   "response.title.ORDER_STATUSES_REMOVED": "Статусы заказов удалены",
   "response.description.ORDER_STATUSES_REMOVED": "Выбранные статусы заказов были удалены",
+
+  "response.title.PRODUCT_STOCK_STATUSES_FETCHED": "Статусы остатков получены",
+  "response.description.PRODUCT_STOCK_STATUSES_FETCHED": "Список статусов остатков успешно получен",
+  "response.title.PRODUCT_STOCK_STATUS_CREATED": "Статус остатка создан",
+  "response.description.PRODUCT_STOCK_STATUS_CREATED": "Новый статус остатка создан",
+  "response.title.PRODUCT_STOCK_STATUS_NOT_EDITED": "Статус остатка не изменён",
+  "response.description.PRODUCT_STOCK_STATUS_NOT_EDITED": "Не удалось изменить статус остатка",
+  "response.title.PRODUCT_STOCK_STATUS_EDITED": "Статус остатка изменён",
+  "response.description.PRODUCT_STOCK_STATUS_EDITED": "Статус остатка обновлён",
+  "response.title.PRODUCT_STOCK_STATUSES_REMOVED": "Статусы остатков удалены",
+  "response.description.PRODUCT_STOCK_STATUSES_REMOVED": "Выбранные статусы остатков были удалены",
+
+  "response.title.INVENTORIES_FETCHED": "Инвентаризации получены",
+  "response.description.INVENTORIES_FETCHED": "Список инвентаризаций успешно получен",
+  "response.title.INVENTORY_CREATED": "Черновик инвентаризации создан",
+  "response.description.INVENTORY_CREATED": "Черновик инвентаризации создан",
+  "response.title.INVENTORY_ITEM_UPSERTED": "Позиция сохранена",
+  "response.description.INVENTORY_ITEM_UPSERTED": "Посчитанное количество сохранено",
+  "response.title.INVENTORY_CONFIRMED": "Инвентаризация подтверждена",
+  "response.description.INVENTORY_CONFIRMED": "Инвентаризация подтверждена, остатки обновлены",
+  "response.title.INVENTORY_EDITED": "Инвентаризация изменена",
+  "response.description.INVENTORY_EDITED": "Черновик инвентаризации обновлён",
+  "response.title.INVENTORIES_REMOVED": "Инвентаризации отменены",
+  "response.description.INVENTORIES_REMOVED": "Выбранные инвентаризации отменены",
+  "response.title.INVENTORY_ITEMS_FETCHED": "Позиции инвентаризации получены",
+  "response.description.INVENTORY_ITEMS_FETCHED": "Позиции инвентаризации успешно получены",
+  "response.title.INVENTORY_EXPORTED": "Инвентаризация экспортирована",
+  "response.description.INVENTORY_EXPORTED": "Результаты переучёта выгружены в Excel",
 
   "response.title.WAREHOUSE_TRANSACTIONS_FETCHED": "Транзакции складов получены",
   "response.description.WAREHOUSE_TRANSACTIONS_FETCHED": "Список транзакций складов успешно получен",
@@ -410,6 +507,27 @@
   "response.title.ORDER_EDITED": "Заказ обновлен",
   "response.description.ORDER_EDITED": "Заказ был обновлен",
 
+  "response.title.ORDER_SHIPMENT_CREATED": "ТТН создана",
+  "response.description.ORDER_SHIPMENT_CREATED": "Номер накладной Новой Почты сохранён",
+
+  "response.title.ORDER_SHIPMENTS_SYNCED": "Трекинг обновлён",
+  "response.description.ORDER_SHIPMENTS_SYNCED": "Статусы Новой Почты синхронизированы",
+
+  "response.title.SETTINGS_FETCHED": "Настройки загружены",
+  "response.description.SETTINGS_FETCHED": "Настройки успешно получены",
+
+  "response.title.SETTING_CREATED": "Настройка сохранена",
+  "response.description.SETTING_CREATED": "Настройка создана",
+
+  "response.title.SETTING_EDITED": "Настройка сохранена",
+  "response.description.SETTING_EDITED": "Настройка обновлена",
+
+  "response.title.SETTINGS_REMOVED": "Настройки удалены",
+  "response.description.SETTINGS_REMOVED": "Настройки были удалены",
+
+  "error.title.SETTING_NOT_EDITED": "Настройка не сохранена",
+  "error.description.SETTING_NOT_EDITED": "Не удалось обновить настройку",
+
   "response.title.ORDERS_NOT_REMOVED": "Заказы не удалены",
   "response.description.ORDERS_NOT_REMOVED": "Не удалось удалить выбранные заказы",
 
@@ -434,6 +552,30 @@
   "response.title.MONEY_TRANSACTIONS_FETCHED": "Транзакции денег получены",
   "response.description.MONEY_TRANSACTIONS_FETCHED": "Список транзакций денег успешно получен",
 
+  "response.title.MONEY_TRANSACTION_RECEIVED": "Перевод принят",
+  "response.description.MONEY_TRANSACTION_RECEIVED": "Входящий перевод подтверждён",
+
+  "response.title.MONEY_TRANSACTION_CANCELLED": "Перевод отменён",
+  "response.description.MONEY_TRANSACTION_CANCELLED": "Входящий перевод отменён, деньги вернулись в исходную кассу",
+
+  "error.title.MONEY_TRANSACTION_NOT_FOUND": "Перевод не найден",
+  "error.description.MONEY_TRANSACTION_NOT_FOUND": "Не удалось найти перевод",
+
+  "error.title.MONEY_TRANSACTION_NOT_TRANSFER": "Это не перевод",
+  "error.description.MONEY_TRANSACTION_NOT_TRANSFER": "Принять можно только перевод",
+
+  "error.title.MONEY_TRANSACTION_ALREADY_RECEIVED": "Уже принят",
+  "error.description.MONEY_TRANSACTION_ALREADY_RECEIVED": "Этот перевод уже подтверждён",
+
+  "error.title.MONEY_TRANSACTION_ALREADY_CANCELLED": "Уже отменён",
+  "error.description.MONEY_TRANSACTION_ALREADY_CANCELLED": "Этот перевод уже отменён",
+
+  "error.title.MONEY_TRANSACTION_NOT_RECEIVED": "Перевод не принят",
+  "error.description.MONEY_TRANSACTION_NOT_RECEIVED": "Не удалось подтвердить входящий перевод",
+
+  "error.title.MONEY_TRANSACTION_NOT_CANCELLED": "Перевод не отменён",
+  "error.description.MONEY_TRANSACTION_NOT_CANCELLED": "Не удалось отменить входящий перевод",
+
   "response.title.CLIENTS_FETCHED": "Клиенты получены",
   "response.description.CLIENTS_FETCHED": "Список клиентов успешно получен",
 
@@ -451,6 +593,12 @@
 
   "response.title.CLIENTS_REMOVED": "Клиенты удалены",
   "response.description.CLIENTS_REMOVED": "Выбранные клиенты были удалены",
+
+  "response.title.CLIENT_PAID": "Клиент оплачен",
+  "response.description.CLIENT_PAID": "Оплата записана на баланс клиента",
+
+  "response.title.ORDER_PAYED": "Заказ оплачен",
+  "response.description.ORDER_PAYED": "Оплата применена к заказу",
 
   "response.title.AUTOMATION_CREATED": "Автоматизация создана",
   "response.description.AUTOMATION_CREATED": "Новая автоматизация была создана",
@@ -507,5 +655,138 @@
   "response.description.EXPENSES_REMOVED": "Выбранные расходы были удалены",
 
   "response.title.EXPENSES_FETCHED": "Расходы получены",
-  "response.description.EXPENSES_FETCHED": "Список расходов успешно получен"
+  "response.description.EXPENSES_FETCHED": "Список расходов успешно получен",
+
+  "response.title.SITE_CREATED": "Сайт создан",
+  "response.description.SITE_CREATED": "Новый сайт был создан",
+
+  "response.title.SITE_NOT_EDITED": "Сайт не обновлен",
+  "response.description.SITE_NOT_EDITED": "Не удалось обновить сайт",
+
+  "response.title.SITE_EDITED": "Сайт обновлен",
+  "response.description.SITE_EDITED": "Сайт был обновлен",
+
+  "response.title.SITES_NOT_REMOVED": "Сайты не удалены",
+  "response.description.SITES_NOT_REMOVED": "Не удалось удалить выбранные сайты",
+
+  "response.title.SITES_REMOVED": "Сайты удалены",
+  "response.description.SITES_REMOVED": "Выбранные сайты были удалены",
+
+  "response.title.SITES_FETCHED": "Сайты получены",
+  "response.description.SITES_FETCHED": "Список сайтов успешно получен",
+
+  "response.title.SITE_PRODUCTS_SYNCED": "Товары выгружены",
+  "response.description.SITE_PRODUCTS_SYNCED": "Выгружено {{synced}} из {{total}} товаров (ошибок: {{failed}})",
+  "response.title.SITE_PRODUCT_SYNCED": "Товар создан на сайте",
+  "response.description.SITE_PRODUCT_SYNCED": "Товар создан на сайте и связан",
+
+  "response.title.SITE_SYNC_MAPPING_FETCHED": "Связи загружены",
+  "response.description.SITE_SYNC_MAPPING_FETCHED": "Связи с сайтом загружены",
+
+  "response.title.SITE_SYNC_MAPPING_SAVED": "Связь сохранена",
+  "response.description.SITE_SYNC_MAPPING_SAVED": "Связь с сайтом сохранена",
+
+  "response.title.SITE_SYNC_SITE_ITEMS_FETCHED": "Каталог сайта загружен",
+  "response.description.SITE_SYNC_SITE_ITEMS_FETCHED": "Элементы каталога сайта загружены",
+
+  "error.title.SITE_NOT_FOUND": "Сайт не найден",
+  "error.description.SITE_NOT_FOUND": "Такого сайта нет",
+
+  "error.title.SITE_INACTIVE": "Сайт выключен",
+  "error.description.SITE_INACTIVE": "Включите сайт перед выгрузкой товаров",
+
+  "error.title.SITE_SYNC_NOT_CONFIGURED": "Сайт не настроен",
+  "error.description.SITE_SYNC_NOT_CONFIGURED": "Укажите URL и ключ сайта",
+
+  "error.title.SITE_MODULE_OUTDATED": "Модуль на сайте устарел",
+  "error.description.SITE_MODULE_OUTDATED": "Программа новее модуля на сайте. Скопируйте актуальный модуль из integrations/opencart.remnant в магазин и обновите модификации",
+
+  "error.title.SITE_LANGUAGES_NOT_MAPPED": "Языки не связаны",
+  "error.description.SITE_LANGUAGES_NOT_MAPPED": "На странице синхронизации откройте вкладку «Языки», свяжите каждый язык программы с языком на сайте, затем выгрузите снова",
+
+  "error.title.SITE_CURRENCY_NOT_SET": "Валюта сайта не задана",
+  "error.description.SITE_CURRENCY_NOT_SET": "Укажите валюту в настройках сайта, затем выгрузите снова",
+
+  "error.title.SITE_SYNC_FAILED": "Не удалось связаться с сайтом",
+  "error.description.SITE_SYNC_FAILED": "Проверьте URL, ключ и что модуль Remnant включён",
+
+  "error.title.SUPPLIER_NOT_FOUND": "Поставщик не найден",
+  "error.description.SUPPLIER_NOT_FOUND": "Такого поставщика нет",
+
+  "error.title.CLIENT_NOT_FOUND": "Клиент не найден",
+  "error.description.CLIENT_NOT_FOUND": "Такого клиента нет",
+  "error.title.CLIENT_REQUIRED": "Нужен клиент",
+  "error.description.CLIENT_REQUIRED": "Чтобы принять оплату, укажите клиента",
+
+  "response.title.SUPPLIERS_FETCHED": "Поставщики получены",
+  "response.description.SUPPLIERS_FETCHED": "Список поставщиков успешно получен",
+
+  "response.title.SUPPLIER_CREATED": "Поставщик создан",
+  "response.description.SUPPLIER_CREATED": "Новый поставщик был создан",
+
+  "response.title.SUPPLIER_NOT_EDITED": "Поставщик не обновлен",
+  "response.description.SUPPLIER_NOT_EDITED": "Не удалось обновить поставщика",
+
+  "response.title.SUPPLIER_EDITED": "Поставщик обновлен",
+  "response.description.SUPPLIER_EDITED": "Поставщик был обновлен",
+
+  "response.title.SUPPLIERS_NOT_REMOVED": "Поставщики не удалены",
+  "response.description.SUPPLIERS_NOT_REMOVED": "Не удалось удалить выбранные поставщики",
+
+  "response.title.SUPPLIERS_REMOVED": "Поставщики удалены",
+  "response.description.SUPPLIERS_REMOVED": "Выбранные поставщики были удалены",
+
+  "response.title.PROCUREMENTS_FETCHED": "Закупки получены",
+  "response.description.PROCUREMENTS_FETCHED": "Список закупок успешно получен",
+  "response.title.PROCUREMENT_CREATED": "Закупка создана",
+  "response.description.PROCUREMENT_CREATED": "Новая закупка была создана",
+  "response.title.PROCUREMENT_EDITED": "Закупка обновлена",
+  "response.description.PROCUREMENT_EDITED": "Закупка была обновлена",
+  "response.title.PROCUREMENT_REMOVED": "Закупка удалена",
+  "response.description.PROCUREMENT_REMOVED": "Закупка отменена",
+  "response.title.PROCUREMENT_PAID": "Закупка оплачена",
+  "response.description.PROCUREMENT_PAID": "Оплата записана",
+  "response.title.PROCUREMENT_PAYMENT_CANCELLED": "Оплата отменена",
+  "response.description.PROCUREMENT_PAYMENT_CANCELLED": "Оплата сторнирована",
+  "response.title.SUPPLIER_PAID": "Поставщик оплачен",
+  "response.description.SUPPLIER_PAID": "Оплата записана на баланс поставщика",
+  "response.title.PROCUREMENT_CONFIRMED": "Закупка подтверждена",
+  "response.description.PROCUREMENT_CONFIRMED": "Приход на склад ожидает приёмки",
+  "response.title.PROCUREMENT_UNCONFIRMED": "Подтверждение снято",
+  "response.description.PROCUREMENT_UNCONFIRMED": "Приход на склад отменён, закупка снова черновик",
+  "response.title.PROCUREMENT_RECEIVED": "Закупка принята",
+  "response.description.PROCUREMENT_RECEIVED": "Товар оприходован от поставщика",
+  "response.title.STOCK_LOTS_FETCHED": "Партии получены",
+  "response.description.STOCK_LOTS_FETCHED": "Список партий успешно получен",
+  "response.title.PAYMENT_APPLICATIONS_FETCHED": "Зачёты получены",
+  "response.description.PAYMENT_APPLICATIONS_FETCHED": "Список зачётов успешно получен",
+
+  "error.title.PROCUREMENT_WAREHOUSE_REQUIRED": "Нужен склад",
+  "error.description.PROCUREMENT_WAREHOUSE_REQUIRED": "Выберите склад, чтобы подтвердить закупку",
+  "error.title.PROCUREMENT_ALREADY_CONFIRMED": "Уже подтверждена",
+  "error.description.PROCUREMENT_ALREADY_CONFIRMED": "У этой закупки уже есть приход на склад",
+  "error.title.PROCUREMENT_ITEMS_REQUIRED": "Нет позиций",
+  "error.description.PROCUREMENT_ITEMS_REQUIRED": "Добавьте товары перед подтверждением закупки",
+  "error.title.WAREHOUSE_TRANSACTION_NOT_AWAITING": "Не ожидает приёмки",
+  "error.description.WAREHOUSE_TRANSACTION_NOT_AWAITING": "Эта складская транзакция не ожидает приёмки",
+  "error.title.WAREHOUSE_TRANSACTION_RECEIVE_EXCEEDS": "Слишком много единиц",
+  "error.description.WAREHOUSE_TRANSACTION_RECEIVE_EXCEEDS": "Принятое количество больше остатка по приходу",
+  "error.title.PROCUREMENT_RECEIVE_EXCEEDS_ORDERED": "Слишком много единиц",
+  "error.description.PROCUREMENT_RECEIVE_EXCEEDS_ORDERED": "Принятое количество больше остатка по закупке",
+  "error.title.PROCUREMENT_NOT_CONFIRMED": "Не подтверждена",
+  "error.description.PROCUREMENT_NOT_CONFIRMED": "Эта закупка ещё черновик",
+  "error.title.PROCUREMENT_CANCELLED": "Закупка отменена",
+  "error.description.PROCUREMENT_CANCELLED": "Отменённую закупку нельзя вернуть в черновик",
+  "error.title.PROCUREMENT_ALREADY_RECEIVED": "Уже принята",
+  "error.description.PROCUREMENT_ALREADY_RECEIVED": "Товар уже оприходован, подтверждение снять нельзя",
+  "error.title.PROCUREMENT_NOT_DRAFT": "Не черновик",
+  "error.description.PROCUREMENT_NOT_DRAFT": "Позиции можно менять только у черновика",
+  "error.title.PROCUREMENT_PAYMENT_NOT_FOUND": "Оплата не найдена",
+  "error.description.PROCUREMENT_PAYMENT_NOT_FOUND": "Эта оплата не привязана к закупке",
+  "error.title.PROCUREMENT_PAYMENT_CANCELLED": "Уже отменена",
+  "error.description.PROCUREMENT_PAYMENT_CANCELLED": "Эта оплата уже была отменена",
+  "error.title.WAREHOUSE_TRANSACTION_WAREHOUSE_LOCKED": "Склад нельзя сменить",
+  "error.description.WAREHOUSE_TRANSACTION_WAREHOUSE_LOCKED": "После приёмки склад меняется только переводом",
+  "error.title.WAREHOUSE_TRANSACTION_WAREHOUSE_REQUIRED": "Нужен склад",
+  "error.description.WAREHOUSE_TRANSACTION_WAREHOUSE_REQUIRED": "Выберите склад для приёмки"
 }

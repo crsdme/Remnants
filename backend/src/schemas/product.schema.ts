@@ -1,30 +1,139 @@
-import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi'
+import { dateRangeSchema, idSchema, idSchemaOptional, languageStringSchema, minorSchema, numberFromStringSchema, paginationSchema, sorterParamsSchema } from '@remnant/shared'
 import { z } from 'zod'
-import { dateRangeSchema, idSchema, languageStringSchema, numberFromStringSchema, paginationSchema, sorterParamsSchema } from './common'
 
-extendZodWithOpenApi(z)
+export const productDBSchema = z.object({
+  _id: idSchema,
+  seq: z.number(),
+  names: languageStringSchema,
+  minorPrice: minorSchema,
+  currencyId: idSchema,
+  minorPurchasePrice: minorSchema,
+  purchaseCurrencyId: idSchema,
+  barcodeIds: z.array(idSchema),
+  categoryIds: z.array(idSchema),
+  unitId: idSchema,
+  images: z.array(z.object({
+    filename: z.string(),
+    name: z.string(),
+    type: z.string(),
+    path: z.string(),
+  })),
+  productPropertiesGroupId: idSchema,
+  productProperties: z.array(z.object({
+    id: idSchema,
+    value: z.unknown(),
+    data: z.object({
+      id: idSchema,
+      names: languageStringSchema,
+      symbols: languageStringSchema,
+      type: z.string(),
+      isRequired: z.boolean(),
+      showInTable: z.boolean(),
+    }),
+    options: z.array(z.object({
+      id: idSchema,
+      names: languageStringSchema,
+      color: z.string().optional(),
+    })),
+  })),
+  quantityIds: z.array(idSchema),
+  removed: z.boolean().default(false),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
+})
 
-function hasIdsOrFilters(data: {
-  ids?: unknown
-  filters?: unknown
-}) {
-  return !!data.ids || !!data.filters
-}
+export const productDBPopulatedSchema = z.object({
+  _id: idSchema,
+  seq: z.number(),
+  names: languageStringSchema,
+  minorPrice: minorSchema,
+  currency: z.object({
+    id: idSchema,
+    names: languageStringSchema,
+    symbols: languageStringSchema,
+    scale: numberFromStringSchema,
+  }),
+  minorPurchasePrice: minorSchema,
+  purchaseCurrency: z.object({
+    id: idSchema,
+    names: languageStringSchema,
+    symbols: languageStringSchema,
+    scale: numberFromStringSchema,
+  }),
+  barcodes: z.array(z.object({
+    id: idSchema,
+    code: z.string(),
+  })),
+  categories: z.array(z.object({
+    id: idSchema,
+    names: languageStringSchema,
+  })),
+  unit: z.object({
+    id: idSchema,
+    names: languageStringSchema,
+    symbols: languageStringSchema,
+  }),
+  images: z.array(z.object({
+    filename: z.string(),
+    name: z.string(),
+    type: z.string(),
+    path: z.string(),
+  })),
+  productPropertiesGroup: z.object({
+    id: idSchema,
+    names: languageStringSchema,
+  }),
+  productProperties: z.array(z.object({
+    id: idSchema,
+    value: z.unknown(),
+    data: z.object({
+      id: idSchema,
+      names: languageStringSchema,
+      symbols: languageStringSchema,
+      type: z.string(),
+      isRequired: z.boolean(),
+      showInTable: z.boolean(),
+    }),
+    options: z.array(z.object({
+      id: idSchema,
+      names: languageStringSchema,
+      color: z.string().optional(),
+    })),
+  })),
+  warehouseStock: z.array(z.object({
+    warehouseId: idSchema,
+    count: z.number(),
+    lastSaleAt: z.coerce.date().nullable().optional(),
+    lastMoveAt: z.coerce.date().nullable().optional(),
+    stockStatus: z.object({
+      id: idSchema,
+      names: languageStringSchema,
+      color: z.string().optional(),
+    }).nullable().optional(),
+  })),
+  removed: z.boolean().default(false),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
+})
 
-export const getProductSchema = z.object({
+export const getProductRepoSchema = z.object({
   filters: z.object({
+    ids: z.array(idSchema).optional(),
     search: z.string().optional().transform(val => val?.trim() === '' ? undefined : val),
-    seq: z.number().optional(),
+    seq: numberFromStringSchema.optional(),
     names: z.string().trim().optional(),
     language: z.string().optional().default('en'),
     price: numberFromStringSchema.optional(),
     purchasePrice: numberFromStringSchema.optional(),
-    currency: z.string().optional(),
-    purchaseCurrency: z.string().optional(),
-    productPropertiesGroup: z.string().optional(),
-    productProperties: z.any().optional(),
-    unit: z.string().optional(),
+    currency: z.array(idSchema).optional(),
+    purchaseCurrency: z.array(idSchema).optional(),
+    productPropertiesGroup: z.array(idSchema).optional(),
+    productProperties: z.array(idSchema).optional(),
+    unit: z.array(idSchema).optional(),
+    barcodes: z.string().optional(),
     categories: z.array(idSchema).optional(),
+    selectedWarehouse: idSchemaOptional,
+    stockStatusId: idSchemaOptional,
     createdAt: dateRangeSchema.optional(),
     updatedAt: dateRangeSchema.optional(),
   }).optional().default({}),
@@ -37,88 +146,52 @@ export const getProductSchema = z.object({
     purchaseCurrency: sorterParamsSchema.optional(),
     productPropertiesGroup: sorterParamsSchema.optional(),
     productProperties: sorterParamsSchema.optional(),
+    quantity: sorterParamsSchema.optional(),
     updatedAt: sorterParamsSchema.optional(),
     createdAt: sorterParamsSchema.optional(),
   }).optional().default({}),
   pagination: paginationSchema.optional().default({}),
+  hasPurchasePricePermission: z.boolean().optional().default(false),
 })
 
-export const createProductSchema = z.object({
+export const createProductRepoSchema = z.object({
   names: languageStringSchema,
-  price: numberFromStringSchema,
-  purchasePrice: numberFromStringSchema,
-  currency: z.string(),
-  purchaseCurrency: z.string(),
-  productPropertiesGroup: z.string(),
+  minorPrice: numberFromStringSchema,
+  minorPurchasePrice: numberFromStringSchema,
+  currencyId: idSchema,
+  purchaseCurrencyId: idSchema,
+  productPropertiesGroupId: idSchema,
   productProperties: z.array(z.object({
-    id: idSchema,
-    value: z.any(),
+    _id: idSchema,
+    value: z.unknown(),
   })),
-  unit: idSchema,
-  categories: z.array(idSchema).min(1),
-  images: z.any().optional(),
-  uploadedImages: z.any().optional(),
-  uploadedImagesIds: z.any().optional(),
-  generateBarcode: z.boolean().optional().default(false),
+  unitId: idSchema,
+  categoryIds: z.array(idSchema).min(1),
+  images: z.array(z.object({
+    filename: z.string(),
+    name: z.string(),
+    type: z.string(),
+    path: z.string(),
+  })).optional().default([]),
 })
 
-export const editProductSchema = z.object({
-  id: idSchema,
+export const editProductRepoSchema = z.object({
   names: languageStringSchema,
-  price: numberFromStringSchema,
-  purchasePrice: numberFromStringSchema,
-  currency: z.string(),
-  purchaseCurrency: z.string(),
-  productPropertiesGroup: z.string(),
+  minorPrice: numberFromStringSchema,
+  minorPurchasePrice: numberFromStringSchema,
+  currencyId: idSchema,
+  purchaseCurrencyId: idSchema,
+  productPropertiesGroupId: idSchema,
   productProperties: z.array(z.object({
-    id: idSchema,
-    value: z.any(),
+    _id: idSchema,
+    value: z.unknown(),
   })),
-  unit: idSchema,
-  categories: z.array(idSchema).min(1),
-  images: z.any().optional(),
-  uploadedImages: z.any().optional(),
-  uploadedImagesIds: z.any().optional(),
-})
-
-export const removeProductSchema = z.object({
-  ids: z.array(idSchema).min(1),
-})
-
-export const duplicateProductSchema = z.object({
-  ids: z.array(idSchema).min(1),
-})
-
-export const batchProductSchema = z.object({
-  ids: z.array(idSchema).optional(),
-  filters: z.object({
-    names: z.string().trim().optional(),
-    language: z.string().optional().default('en'),
-    price: numberFromStringSchema.optional(),
-    purchasePrice: numberFromStringSchema.optional(),
-    currency: z.string().optional(),
-    purchaseCurrency: z.string().optional(),
-    productPropertiesGroup: z.string().optional(),
-    productProperties: z.any().optional(),
-    unit: z.string().optional(),
-    categories: z.array(idSchema).min(1).optional(),
-    createdAt: dateRangeSchema.optional(),
-    updatedAt: dateRangeSchema.optional(),
-  }).optional(),
-  params: z.array(
-    z.object({
-      column: z.string(),
-      value: z.any(),
-    }),
-  ),
-}).refine(hasIdsOrFilters, {
-  message: 'Either ids or filters are required.',
-})
-
-export const importProductsSchema = z.object({
-  file: z.instanceof(File),
-})
-
-export const exportProductsSchema = z.object({
-  ids: z.array(idSchema).min(1).optional(),
+  unitId: idSchema,
+  categoryIds: z.array(idSchema).min(1),
+  images: z.array(z.object({
+    filename: z.string(),
+    name: z.string(),
+    type: z.string(),
+    path: z.string(),
+  })).optional().default([]),
 })

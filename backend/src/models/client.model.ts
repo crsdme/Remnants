@@ -1,7 +1,11 @@
-import type { Client } from '../types/client.type'
+import type { HydratedDocument } from 'mongoose'
+import type { ClientDB } from '@/types/'
 import mongoose, { Schema } from 'mongoose'
 import { v4 as uuidv4 } from 'uuid'
-import { uuidValidator } from '../utils/uuidValidator'
+import { CounterModel } from '@/models/'
+import { uuidValidator } from '@/utils/'
+
+type ClientDoc = HydratedDocument<ClientDB>
 
 const ClientSchema: Schema = new Schema(
   {
@@ -10,30 +14,45 @@ const ClientSchema: Schema = new Schema(
       default: uuidv4,
       validate: uuidValidator,
     },
+    seq: {
+      type: Number,
+      default: 0,
+    },
     name: {
       type: String,
       required: true,
     },
     middleName: {
       type: String,
-      required: true,
     },
     lastName: {
       type: String,
-      required: true,
+    },
+    country: {
+      type: String,
     },
     emails: [{
       type: String,
-      required: true,
     }],
     phones: [{
       type: String,
-      required: true,
     }],
     addresses: [{
       type: String,
-      required: true,
     }],
+    socials: [{
+      type: {
+        type: String,
+        required: true,
+      },
+      value: {
+        type: String,
+        required: true,
+      },
+    }],
+    comment: {
+      type: String,
+    },
     removed: {
       type: Boolean,
       default: false,
@@ -42,14 +61,22 @@ const ClientSchema: Schema = new Schema(
   { timestamps: true },
 )
 
-ClientSchema.set('toJSON', {
-  virtuals: true,
-  versionKey: false,
-  transform: (_, ret) => {
-    ret.id = ret._id
-    delete ret._id
-    delete ret.removed
-  },
+ClientSchema.pre('save', async function (this: ClientDoc, next) {
+  if (this.isNew && !this.seq) {
+    const counter = await CounterModel.findByIdAndUpdate(
+      'clients',
+      { $inc: { seq: 1 } },
+      { new: true, upsert: true },
+    )
+    this.seq = counter.seq
+  }
+
+  next()
 })
 
-export const ClientModel = mongoose.model<Client>('Client', ClientSchema)
+ClientSchema.index({ removed: 1, seq: 1 })
+ClientSchema.index({ phones: 1 })
+ClientSchema.index({ emails: 1 })
+ClientSchema.index({ createdAt: -1 })
+
+export const ClientModel = mongoose.model<ClientDB>('client', ClientSchema)

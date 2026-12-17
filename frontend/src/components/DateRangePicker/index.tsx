@@ -2,20 +2,21 @@ import type { HTMLAttributes } from 'react'
 import type { DateRange } from 'react-day-picker'
 
 import { endOfDay, format, startOfDay } from 'date-fns'
-import { enUS, ru } from 'date-fns/locale'
 import { CalendarIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button, Calendar, Popover, PopoverContent, PopoverTrigger } from '@/components/ui'
+import { DATE_LOCALE_MAP } from '@/utils/constants'
 import { cn } from '@/utils/lib/utils'
 
-type DateRangePickerProps = Omit<HTMLAttributes<HTMLDivElement>, 'onChange'> & {
+type DateRangePickerProps = Omit<HTMLAttributes<HTMLDivElement>, 'onChange' | 'onSelect'> & {
   onSelect?: (date: DateRange | undefined) => void
   value?: DateRange | undefined
+  disabled?: boolean
 }
 
-export function DateRangePicker({ className, onSelect, value }: DateRangePickerProps) {
+export function DateRangePicker({ className, onSelect, value, disabled }: DateRangePickerProps) {
   const { t, i18n } = useTranslation()
   const [date, setDate] = useState<DateRange | undefined>(
     value || {
@@ -34,17 +35,11 @@ export function DateRangePicker({ className, onSelect, value }: DateRangePickerP
     }
   }
 
-  const getLocale = () => {
-    switch (i18n.language) {
-      case 'ru':
-        return ru
-      default:
-        return enUS
-    }
-  }
+  const currentLocale = DATE_LOCALE_MAP[i18n.resolvedLanguage as keyof typeof DATE_LOCALE_MAP]
+    ?? DATE_LOCALE_MAP.en
 
   const formatDate = (date: Date) => {
-    return format(date, 'LLL dd, y', { locale: getLocale() })
+    return format(date, 'LLL dd, y', { locale: currentLocale })
   }
 
   return (
@@ -58,6 +53,7 @@ export function DateRangePicker({ className, onSelect, value }: DateRangePickerP
               'w-[240px] justify-start text-left font-normal',
               !date && 'text-muted-foreground',
               'w-full',
+              disabled && 'opacity-50 cursor-not-allowed',
             )}
           >
             <CalendarIcon />
@@ -87,7 +83,7 @@ export function DateRangePicker({ className, onSelect, value }: DateRangePickerP
             selected={date}
             onSelect={handleSelect}
             numberOfMonths={2}
-            locale={getLocale()}
+            locale={currentLocale}
           />
         </PopoverContent>
       </Popover>

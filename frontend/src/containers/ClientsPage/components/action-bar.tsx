@@ -1,6 +1,5 @@
 import { Plus } from 'lucide-react'
 
-import { useTranslation } from 'react-i18next'
 import { PermissionGate } from '@/components'
 import {
   Button,
@@ -11,12 +10,13 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui'
-import { useClientContext } from '@/contexts'
+import { useLocale } from '@/utils/hooks'
+import { useClientContext } from '../context'
 
 import { ClientForm } from './form'
 
 export function ActionBar() {
-  const { t } = useTranslation()
+  const { t } = useLocale()
   const { isModalOpen, isLoading, isEdit, openModal, closeModal } = useClientContext()
 
   return (
@@ -26,7 +26,7 @@ export function ActionBar() {
         <p className="text-muted-foreground">{t('page.clients.description')}</p>
       </div>
       <div className="flex items-center flex-wrap gap-2">
-        <PermissionGate permission={['client.create']}>
+        <PermissionGate permission={['client.create', 'client.edit']}>
           <Sheet open={isModalOpen} onOpenChange={() => closeModal()}>
             <SheetTrigger asChild>
               <Button onClick={() => openModal()} disabled={isLoading}>

@@ -22,8 +22,19 @@ async function initializeApp() {
     await UserService.create({
       name: 'Admin',
       login: 'admin',
+      access: {
+        warehouses: [],
+        cashregisters: [],
+        storeIds: [],
+        siteIds: [],
+        expenseCategoryIds: [],
+        cashregisterAccountIds: [],
+        deliveryServiceIds: [],
+        orderSourceIds: [],
+        orderStatusIds: [],
+      },
       password: 'admin',
-      role: roleRequest.userRole.id.toString(),
+      roleId: roleRequest.data?.id?.toString() ?? '',
       active: true,
     })
     console.log('✅ Admin user created')

@@ -1,7 +1,10 @@
-import type { Automation } from '../types/automation.type'
+import type { HydratedDocument } from 'mongoose'
+import type { AutomationDB } from '@/types'
 import mongoose, { Schema } from 'mongoose'
 import { v4 as uuidv4 } from 'uuid'
-import { uuidValidator } from '../utils/uuidValidator'
+import { uuidValidator } from '@/utils/'
+
+export type AutomationDoc = HydratedDocument<AutomationDB>
 
 const TriggerSchema = new Schema({
   type: {
@@ -11,6 +14,7 @@ const TriggerSchema = new Schema({
       'order-created',
       'order-updated',
       'order-removed',
+      'order-paid',
     ],
     required: true,
   },
@@ -38,7 +42,13 @@ const ConditionSchema = new Schema({
 const ActionSchema = new Schema({
   field: {
     type: String,
-    enum: ['order-status-update', 'order-source-update', 'order-delivery-service-update', 'pay-order'],
+    enum: [
+      'order-status-update',
+      'order-source-update',
+      'order-delivery-service-update',
+      'order-mark-removed',
+      'pay-order',
+    ],
     required: true,
   },
   params: {
@@ -92,4 +102,4 @@ AutomationSchema.set('toJSON', {
   },
 })
 
-export const AutomationModel = mongoose.model<Automation>('automation', AutomationSchema)
+export const AutomationModel = mongoose.model<AutomationDoc>('automation', AutomationSchema)

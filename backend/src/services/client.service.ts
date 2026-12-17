@@ -1,104 +1,166 @@
-import type * as ClientTypes from '../types/client.type'
-import { ClientModel } from '../models'
-import { HttpError } from '../utils/httpError'
-import { buildQuery, buildSortQuery } from '../utils/queryBuilder'
+import type {
+  AuthUser,
+  CreateClientResponse,
+  EditClientResponse,
+  GetClientsResponse,
+  PayClientResponse,
+  RemoveClientsResponse,
+} from '@remnant/shared'
+import type {
+  CreateClientPayload,
+  EditClientPayload,
+  GetClientsPayload,
+  PayClientPayload,
+  RemoveClientsPayload,
+} from '@/types'
+import { mapClientToDTO } from '@/mappers/'
+import * as ClientRepo from '@/repositories/client.repo'
+import * as CurrencyRepo from '@/repositories/currencies.repo'
+import * as AuditLogsService from '@/services/audit-logs.service'
+import * as MoneyTransactionService from '@/services/money-transaction.service'
+import * as Settlement from '@/services/settlement.service'
+import { HttpError } from '@/utils/'
 
-export async function get(payload: ClientTypes.getClientsParams): Promise<ClientTypes.getClientsResult> {
-  const { current = 1, pageSize = 10 } = payload.pagination || {}
+export async function get({ payload }: { payload: GetClientsPayload }): Promise<GetClientsResponse> {
+  const { items, total, page, pageSize } = await ClientRepo.list(payload)
+  const withSettlement = await Settlement.withClientSettlement(items)
 
-  const {
-    name = '',
-    middleName = '',
-    lastName = '',
-    emails = [],
-    phones = [],
-    addresses = [],
-    createdAt = {
-      from: undefined,
-      to: undefined,
-    },
-    updatedAt = {
-      from: undefined,
-      to: undefined,
-    },
-  } = payload.filters || {}
-
-  const filterRules = {
-    _id: { type: 'array' },
-    name: { type: 'string' },
-    middleName: { type: 'string' },
-    lastName: { type: 'string' },
-    emails: { type: 'array' },
-    phones: { type: 'array' },
-    addresses: { type: 'array' },
-    createdAt: { type: 'dateRange' },
-    updatedAt: { type: 'dateRange' },
-  } as const
-
-  const query = buildQuery({
-    filters: { name, middleName, lastName, emails, phones, addresses, createdAt, updatedAt },
-    rules: filterRules,
-  })
-
-  const sorters = buildSortQuery(payload.sorters || {}, { createdAt: 1 })
-
-  const pipeline = [
-    {
-      $match: query,
-    },
-    {
-      $sort: sorters,
-    },
-    {
-      $facet: {
-        clients: [
-          { $skip: (current - 1) * pageSize },
-          { $limit: pageSize },
-        ],
-        totalCount: [
-          { $count: 'count' },
-        ],
+  return {
+    status: 'success',
+    code: 'CLIENTS_FETCHED',
+    message: 'Clients fetched',
+    data: {
+      items: withSettlement,
+      pagination: {
+        page,
+        pageSize,
+        total,
       },
     },
-  ]
-
-  const clientsRaw = await ClientModel.aggregate(pipeline).exec()
-
-  const clients = clientsRaw[0].clients.map((doc: any) => ClientModel.hydrate(doc))
-  const clientsCount = clientsRaw[0].totalCount[0]?.count || 0
-
-  return { status: 'success', code: 'CLIENTS_FETCHED', message: 'Clients fetched', clients, clientsCount }
+  }
 }
 
-export async function create(payload: ClientTypes.createClientParams): Promise<ClientTypes.createClientResult> {
-  const client = await ClientModel.create(payload)
+export async function create({ payload, user }: { payload: CreateClientPayload, user?: AuthUser }): Promise<CreateClientResponse> {
+  const client = await ClientRepo.createOne(payload)
 
-  return { status: 'success', code: 'CLIENT_CREATED', message: 'Client created', client }
+  await AuditLogsService.record({
+    resourceType: 'client',
+    resourceId: client._id.toString(),
+    action: 'create',
+    before: null,
+    after: client,
+    createdBy: user?.id,
+  })
+
+  const [item] = await Settlement.withClientSettlement([mapClientToDTO(client)])
+
+  return {
+    status: 'success',
+    code: 'CLIENT_CREATED',
+    message: 'Client created',
+    data: item,
+  }
 }
 
-export async function edit(payload: ClientTypes.editClientParams): Promise<ClientTypes.editClientResult> {
-  const { id } = payload
-
-  const client = await ClientModel.findOneAndUpdate({ _id: id }, payload)
+export async function edit({ payload, user }: { payload: EditClientPayload, user?: AuthUser }): Promise<EditClientResponse> {
+  const before = await ClientRepo.findById(payload.id)
+  const client = await ClientRepo.updateById(payload.id, payload)
 
   if (!client) {
     throw new HttpError(400, 'Client not edited', 'CLIENT_NOT_EDITED')
   }
 
-  return { status: 'success', code: 'CLIENT_EDITED', message: 'Client edited', client }
+  await AuditLogsService.record({
+    resourceType: 'client',
+    resourceId: client._id.toString(),
+    action: 'edit',
+    before,
+    after: client,
+    createdBy: user?.id,
+  })
+
+  const [item] = await Settlement.withClientSettlement([mapClientToDTO(client)])
+
+  return {
+    status: 'success',
+    code: 'CLIENT_EDITED',
+    message: 'Client edited',
+    data: item,
+  }
 }
 
-export async function remove(payload: ClientTypes.removeClientsParams): Promise<ClientTypes.removeClientsResult> {
+export async function remove({ payload, user }: { payload: RemoveClientsPayload, user?: AuthUser }): Promise<RemoveClientsResponse> {
   const { ids } = payload
 
-  const clients = await ClientModel.updateMany(
-    { _id: { $in: ids } },
-    { $set: { removed: true } },
-  )
+  for (const id of ids) {
+    const client = await ClientRepo.removeById(id)
 
-  if (!clients) {
-    throw new HttpError(400, 'Clients not removed', 'CLIENTS_NOT_REMOVED')
+    if (!client)
+      continue
+
+    await AuditLogsService.record({
+      resourceType: 'client',
+      resourceId: id,
+      action: 'remove',
+      before: client,
+      after: null,
+      createdBy: user?.id,
+    })
   }
 
-  return { status: 'success', code: 'CLIENTS_REMOVED', message: 'Clients removed' }
+  return {
+    status: 'success',
+    code: 'CLIENTS_REMOVED',
+    message: 'Clients removed',
+  }
+}
+
+export async function pay({
+  payload,
+  user,
+}: {
+  payload: PayClientPayload
+  user: AuthUser
+}): Promise<PayClientResponse> {
+  const client = await ClientRepo.findById(payload.clientId)
+  if (client === null)
+    throw new HttpError(404, 'Client not found', 'CLIENT_NOT_FOUND')
+
+  const currency = await CurrencyRepo.findOne({ _id: payload.currency })
+  if (currency === null)
+    throw new HttpError(400, 'Currency not found', 'CURRENCY_NOT_FOUND')
+
+  if (payload.amount !== undefined) {
+    if (payload.cashregister == null || payload.cashregister === ''
+      || payload.account == null || payload.account === '') {
+      throw new HttpError(400, 'Cashregister and account are required', 'CLIENT_PAYMENT_ACCOUNT_REQUIRED')
+    }
+
+    await MoneyTransactionService.createTransaction({
+      payload: {
+        type: 'income',
+        direction: 'in',
+        accountId: payload.account,
+        cashregisterId: payload.cashregister,
+        sourceModel: 'client',
+        sourceId: payload.clientId,
+        currencyId: payload.currency,
+        amount: payload.amount,
+        description: payload.comment,
+      },
+      user,
+    })
+  }
+  else {
+    await Settlement.allocateClientCreditFifo(payload.clientId, payload.currency, user.id)
+  }
+
+  const [item] = await Settlement.withClientSettlement([mapClientToDTO(client)])
+
+  return {
+    status: 'success',
+    code: 'CLIENT_PAID',
+    message: 'Client paid',
+    data: item,
+  }
 }

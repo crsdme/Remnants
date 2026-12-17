@@ -1,100 +1,185 @@
-import type * as DeliveryServiceTypes from '../types/delivery-service.type'
-import { DeliveryServiceModel } from '../models'
-import { HttpError } from '../utils/httpError'
-import { buildQuery, buildSortQuery } from '../utils/queryBuilder'
+import type {
+  AuthUser,
+  CreateDeliveryServiceResponse,
+  DeliveryServiceCredentials,
+  EditDeliveryServiceResponse,
+  GetDeliveryServicesResponse,
+  RemoveDeliveryServicesResponse,
+} from '@remnant/shared'
+import type {
+  CreateDeliveryServicesPayload,
+  DeliveryServiceDB,
+  EditDeliveryServicesPayload,
+  GetDeliveryServicesPayload,
+  RemoveDeliveryServicesPayload,
+} from '@/types/delivery-service.type'
+import { DELIVERY_SERVICE_API_KEY_MASK } from '@remnant/shared'
+import { mapDeliveryServiceToDTO } from '@/mappers/delivery-services.mapper'
+import { DeliveryServiceModel } from '@/models/'
+import * as DeliveryServicesRepo from '@/repositories/delivery-services.repo'
+import * as UserAccessRepo from '@/repositories/user-access.repo'
+import * as AuditLogsService from '@/services/audit-logs.service'
+import { getScopeIdsForUser, HttpError } from '@/utils/'
 
-export async function get(payload: DeliveryServiceTypes.getDeliveryServicesParams): Promise<DeliveryServiceTypes.getDeliveryServicesResult> {
-  const { current = 1, pageSize = 10 } = payload.pagination || {}
+const DELIVERY_SERVICE_AUDIT_OMIT = ['credentials'] as const
 
-  const {
-    names = '',
-    language = 'en',
-    color = '',
-    priority = undefined,
-    createdAt = {
-      from: undefined,
-      to: undefined,
-    },
-    updatedAt = {
-      from: undefined,
-      to: undefined,
-    },
-  } = payload.filters || {}
+function isMaskedApiKey(apiKey: string): boolean {
+  return apiKey.length === 0 || apiKey === DELIVERY_SERVICE_API_KEY_MASK
+}
 
-  const filterRules = {
-    _id: { type: 'array' },
-    names: { type: 'string', langAware: true },
-    color: { type: 'string' },
-    priority: { type: 'exact' },
-    createdAt: { type: 'dateRange' },
-    updatedAt: { type: 'dateRange' },
-  } as const
+function mergeCredentials(params: {
+  type: EditDeliveryServicesPayload['type']
+  existing?: DeliveryServiceDB['credentials']
+  incoming: DeliveryServiceCredentials
+}): DeliveryServiceCredentials {
+  const { type, existing, incoming } = params
 
-  const query = buildQuery({
-    filters: { names, color, priority, createdAt, updatedAt },
-    rules: filterRules,
-    language,
-  })
+  if (type === 'selfpickup' || incoming.type === 'selfpickup')
+    return { type: 'selfpickup' }
 
-  const sorters = buildSortQuery(payload.sorters || {}, { priority: 1 })
+  const existingKey = existing?.type === 'novaposhta' ? existing.apiKey : ''
+  const apiKey = isMaskedApiKey(incoming.apiKey) ? existingKey : incoming.apiKey
 
-  const pipeline = [
-    {
-      $match: query,
-    },
-    {
-      $sort: sorters,
-    },
-    {
-      $facet: {
-        deliveryServices: [
-          { $skip: (current - 1) * pageSize },
-          { $limit: pageSize },
-        ],
-        totalCount: [
-          { $count: 'count' },
-        ],
+  return {
+    type: 'novaposhta',
+    apiKey,
+    phone: incoming.phone,
+    sender: incoming.sender,
+  }
+}
+
+export async function get({
+  payload,
+  user,
+}: {
+  payload: GetDeliveryServicesPayload
+  user: AuthUser
+}): Promise<GetDeliveryServicesResponse> {
+  const access = await UserAccessRepo.getScopesByUserId(user.id)
+  const scopeIds = getScopeIdsForUser(access, 'deliveryServiceIds', user)
+
+  const { items, total, page, pageSize } = await DeliveryServicesRepo.list(payload, { scopeIds })
+
+  return {
+    status: 'success',
+    code: 'DELIVERY_SERVICES_FETCHED',
+    message: 'Delivery services fetched',
+    data: {
+      items: items.map(mapDeliveryServiceToDTO),
+      pagination: {
+        page,
+        pageSize,
+        total,
       },
     },
-  ]
-
-  const deliveryServicesRaw = await DeliveryServiceModel.aggregate(pipeline).exec()
-
-  const deliveryServices = deliveryServicesRaw[0].deliveryServices.map((doc: any) => DeliveryServiceModel.hydrate(doc))
-  const deliveryServicesCount = deliveryServicesRaw[0].totalCount[0]?.count || 0
-
-  return { status: 'success', code: 'DELIVERY_SERVICES_FETCHED', message: 'Delivery services fetched', deliveryServices, deliveryServicesCount }
+  }
 }
 
-export async function create(payload: DeliveryServiceTypes.createDeliveryServiceParams): Promise<DeliveryServiceTypes.createDeliveryServiceResult> {
-  const deliveryService = await DeliveryServiceModel.create(payload)
+export async function create({ payload, user }: { payload: CreateDeliveryServicesPayload, user?: AuthUser }): Promise<CreateDeliveryServiceResponse> {
+  if (payload.type === 'novaposhta' && payload.credentials.type === 'novaposhta') {
+    if (isMaskedApiKey(payload.credentials.apiKey)) {
+      throw new HttpError(400, 'Nova Poshta API key is required', 'NOVA_POSHTA_API_KEY_REQUIRED')
+    }
+  }
 
-  return { status: 'success', code: 'DELIVERY_SERVICE_CREATED', message: 'Delivery service created', deliveryService }
+  const deliveryService = await DeliveryServicesRepo.createOne(payload)
+
+  await AuditLogsService.record({
+    resourceType: 'delivery-service',
+    resourceId: deliveryService._id.toString(),
+    action: 'create',
+    before: null,
+    after: deliveryService,
+    createdBy: user?.id,
+    omit: DELIVERY_SERVICE_AUDIT_OMIT,
+  })
+
+  return {
+    status: 'success',
+    code: 'DELIVERY_SERVICE_CREATED',
+    message: 'Delivery service created',
+    data: mapDeliveryServiceToDTO(deliveryService),
+  }
 }
 
-export async function edit(payload: DeliveryServiceTypes.editDeliveryServiceParams): Promise<DeliveryServiceTypes.editDeliveryServiceResult> {
+export async function edit({ payload, user }: { payload: EditDeliveryServicesPayload, user?: AuthUser }): Promise<EditDeliveryServiceResponse> {
   const { id } = payload
 
-  const deliveryService = await DeliveryServiceModel.findOneAndUpdate({ _id: id }, payload)
+  const existing = await DeliveryServicesRepo.findById(id)
+  if (!existing) {
+    throw new HttpError(400, 'Delivery service not found', 'DELIVERY_SERVICE_NOT_FOUND')
+  }
+
+  const credentials = mergeCredentials({
+    type: payload.type,
+    existing: existing.credentials,
+    incoming: payload.credentials,
+  })
+
+  if (payload.type === 'novaposhta' && credentials.type === 'novaposhta' && !credentials.apiKey) {
+    throw new HttpError(400, 'Nova Poshta API key is required', 'NOVA_POSHTA_API_KEY_REQUIRED')
+  }
+
+  const deliveryService = await DeliveryServicesRepo.updateById(id, {
+    ...payload,
+    credentials,
+  })
 
   if (!deliveryService) {
     throw new HttpError(400, 'Delivery service not edited', 'DELIVERY_SERVICE_NOT_EDITED')
   }
 
-  return { status: 'success', code: 'DELIVERY_SERVICE_EDITED', message: 'Delivery service edited', deliveryService }
+  await AuditLogsService.record({
+    resourceType: 'delivery-service',
+    resourceId: deliveryService._id.toString(),
+    action: 'edit',
+    before: existing,
+    after: deliveryService,
+    createdBy: user?.id,
+    omit: DELIVERY_SERVICE_AUDIT_OMIT,
+  })
+
+  return {
+    status: 'success',
+    code: 'DELIVERY_SERVICE_EDITED',
+    message: 'Delivery service edited',
+    data: mapDeliveryServiceToDTO(deliveryService),
+  }
 }
 
-export async function remove(payload: DeliveryServiceTypes.removeDeliveryServicesParams): Promise<DeliveryServiceTypes.removeDeliveryServicesResult> {
+export async function remove({ payload, user }: { payload: RemoveDeliveryServicesPayload, user?: AuthUser }): Promise<RemoveDeliveryServicesResponse> {
   const { ids } = payload
+  let removedCount = 0
 
-  const deliveryServices = await DeliveryServiceModel.updateMany(
-    { _id: { $in: ids } },
-    { $set: { removed: true } },
-  )
+  for (const id of ids) {
+    const deliveryService = await DeliveryServiceModel.findOneAndUpdate(
+      { _id: id },
+      { $set: { removed: true } },
+      { new: true },
+    ).exec()
 
-  if (!deliveryServices) {
+    if (!deliveryService)
+      continue
+
+    removedCount += 1
+    await AuditLogsService.record({
+      resourceType: 'delivery-service',
+      resourceId: id,
+      action: 'remove',
+      before: deliveryService,
+      after: null,
+      createdBy: user?.id,
+      omit: DELIVERY_SERVICE_AUDIT_OMIT,
+    })
+  }
+
+  if (removedCount === 0) {
     throw new HttpError(400, 'Delivery services not removed', 'DELIVERY_SERVICES_NOT_REMOVED')
   }
 
-  return { status: 'success', code: 'DELIVERY_SERVICES_REMOVED', message: 'Delivery services removed' }
+  return {
+    status: 'success',
+    code: 'DELIVERY_SERVICES_REMOVED',
+    message: 'Delivery services removed',
+  }
 }

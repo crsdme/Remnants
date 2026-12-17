@@ -1,212 +1,183 @@
-import type * as AutomationTypes from '../types/automation.type'
-import type { RequestUser } from '../types/common.type'
-import { AutomationModel, MoneyTransactionModel, OrderModel } from '../models'
-import { HttpError } from '../utils/httpError'
-import { buildQuery, buildSortQuery } from '../utils/queryBuilder'
-import * as OrderService from './order.service'
+import type {
+  CreateAutomationResponse,
+  EditAutomationResponse,
+  GetAutomationsResponse,
+  RemoveAutomationsResponse,
+  RunAutomationsResponse,
+} from '@remnant/shared'
+import type { ClientSession } from 'mongoose'
+import type {
+  AutomationActionDB,
+  CreateAutomationPayload,
+  EditAutomationPayload,
+  GetAutomationsPayload,
+  RemoveAutomationsPayload,
+  RunAutomationsPayload,
+} from '@/types/'
+import { mapAutomationDocToDTO } from '@/mappers'
+import * as AutomationRepo from '@/repositories/automation.repo'
+import * as OrderRepository from '@/repositories/order.repo'
+import { HttpError } from '@/utils'
+import {
+  matchesAutomationConditions,
+  matchesAutomationTriggerParams,
+} from '@/utils/automation'
 
-export async function get(payload: AutomationTypes.getAutomationsParams): Promise<AutomationTypes.getAutomationsResult> {
-  const { current = 1, pageSize = 10 } = payload.pagination || {}
+export async function get({ payload }: { payload: GetAutomationsPayload }): Promise<GetAutomationsResponse> {
+  const { items, total, page, pageSize } = await AutomationRepo.list(payload)
 
-  const {
-    trigger = '',
-    active = undefined,
-    conditions = undefined,
-    actions = undefined,
-    createdAt = {
-      from: undefined,
-      to: undefined,
-    },
-    updatedAt = {
-      from: undefined,
-      to: undefined,
-    },
-  } = payload.filters || {}
-
-  const sorters = buildSortQuery(payload.sorters || {}, { createdAt: 1 })
-
-  const filterRules = {
-    trigger: { type: 'string', langAware: true },
-    conditions: { type: 'array' },
-    actions: { type: 'array' },
-    active: { type: 'array' },
-    createdAt: { type: 'dateRange' },
-    updatedAt: { type: 'dateRange' },
-  } as const
-
-  const query = buildQuery({
-    filters: { trigger, conditions, actions, active, createdAt, updatedAt },
-    rules: filterRules,
-  })
-
-  const pipeline = [
-    {
-      $match: query,
-    },
-    {
-      $sort: sorters,
-    },
-    {
-      $facet: {
-        automations: [
-          { $skip: (current - 1) * pageSize },
-          { $limit: pageSize },
-        ],
-        totalCount: [
-          { $count: 'count' },
-        ],
+  return {
+    status: 'success',
+    code: 'AUTOMATIONS_FETCHED',
+    message: 'Automations fetched',
+    data: {
+      items,
+      pagination: {
+        total,
+        page,
+        pageSize,
       },
     },
-  ]
-
-  const automationsRaw = await AutomationModel.aggregate(pipeline).exec()
-
-  const automations = automationsRaw[0].automations.map((doc: any) => AutomationModel.hydrate(doc))
-  const automationsCount = automationsRaw[0].totalCount[0]?.count || 0
-
-  return { status: 'success', code: 'AUTOMATIONS_FETCHED', message: 'Automations fetched', automations, automationsCount }
+  }
 }
 
-export async function create(payload: AutomationTypes.createAutomationParams): Promise<AutomationTypes.createAutomationResult> {
-  const automation = await AutomationModel.create(payload)
+export async function create({ payload }: { payload: CreateAutomationPayload }): Promise<CreateAutomationResponse> {
+  const automation = await AutomationRepo.createOne(payload)
 
-  return { status: 'success', code: 'AUTOMATION_CREATED', message: 'Automation created', automation }
+  return {
+    status: 'success',
+    code: 'AUTOMATION_CREATED',
+    message: 'Automation created',
+    data: mapAutomationDocToDTO(automation),
+  }
 }
 
-export async function edit(payload: AutomationTypes.editAutomationParams): Promise<AutomationTypes.editAutomationResult> {
-  const { id } = payload
+export async function edit({ payload }: { payload: EditAutomationPayload }): Promise<EditAutomationResponse> {
+  const automation = await AutomationRepo.updateById(payload.id, payload)
 
-  const automation = await AutomationModel.findOneAndUpdate({ _id: id }, payload)
-
-  if (!automation) {
+  if (!automation)
     throw new HttpError(400, 'Automation not edited', 'AUTOMATION_NOT_EDITED')
+
+  return {
+    status: 'success',
+    code: 'AUTOMATION_EDITED',
+    message: 'Automation edited',
+    data: mapAutomationDocToDTO(automation),
+  }
+}
+
+export async function remove({ payload }: { payload: RemoveAutomationsPayload }): Promise<RemoveAutomationsResponse> {
+  for (const id of payload.ids) {
+    await AutomationRepo.removeById(id)
   }
 
-  return { status: 'success', code: 'AUTOMATION_EDITED', message: 'Automation edited', automation }
-}
-
-export async function remove(payload: AutomationTypes.removeAutomationsParams): Promise<AutomationTypes.removeAutomationsResult> {
-  const { ids } = payload
-
-  const automations = await AutomationModel.updateMany(
-    { _id: { $in: ids } },
-    { $set: { removed: true } },
-  )
-
-  if (!automations) {
-    throw new HttpError(400, 'Automations not removed', 'AUTOMATIONS_NOT_REMOVED')
+  return {
+    status: 'success',
+    code: 'AUTOMATION_REMOVED',
+    message: 'Automation removed',
   }
-
-  return { status: 'success', code: 'AUTOMATIONS_REMOVED', message: 'Automations removed' }
 }
 
-const automationHandlers: Record<string, (payload: any) => Promise<void>> = { // TRIGGERS
-  'order-created': async ({ conditions, actions, entity, user }: any) => {
-    if (evaluateConditions(conditions, entity)) {
-      await applyActions(actions, entity, user)
+async function executeAction({
+  action,
+  orderId,
+  userId,
+  session,
+}: {
+  action: AutomationActionDB
+  orderId: string
+  userId: string
+  session?: ClientSession
+}) {
+  const params = (action.params ?? []).map(String)
+
+  switch (action.field) {
+    case 'order-status-update': {
+      const orderStatusId = params[0]
+      if (!orderStatusId)
+        return
+      await OrderRepository.patchById({
+        id: orderId,
+        payload: { orderStatusId },
+        session,
+      })
+      return
     }
-  },
-  'order-updated': async ({ conditions, actions, entity, user }: any) => {
-    if (evaluateConditions(conditions, entity)) {
-      await applyActions(actions, entity, user)
+    case 'order-source-update': {
+      const orderSourceId = params[0]
+      if (!orderSourceId)
+        return
+      await OrderRepository.patchById({
+        id: orderId,
+        payload: { orderSourceId },
+        session,
+      })
+      return
     }
-  },
-  'order-removed': async ({ conditions, actions, entity, user }: any) => {
-    if (evaluateConditions(conditions, entity)) {
-      await applyActions(actions, entity, user)
+    case 'order-delivery-service-update': {
+      const deliveryServiceId = params[0]
+      if (!deliveryServiceId)
+        return
+      await OrderRepository.patchById({
+        id: orderId,
+        payload: { deliveryServiceId },
+        session,
+      })
+      return
     }
-  },
-  'money-transaction-created': async ({ conditions, actions, entity, user }: any) => {
-    if (evaluateConditions(conditions, entity)) {
-      await applyActions(actions, entity, user)
+    case 'order-mark-removed': {
+      await OrderRepository.removeById(orderId, { removedBy: userId, session })
+      break
     }
-  },
+    case 'pay-order':
+      // Pay flow is not fully implemented yet; keep as a no-op action slot.
+      break
+    default:
+  }
 }
 
-export async function run(payload: AutomationTypes.runAutomationsParams): Promise<AutomationTypes.runAutomationsResult> {
-  const { type, entityId, user } = payload
+export async function run({ payload, session }: { payload: RunAutomationsPayload, session?: ClientSession }): Promise<RunAutomationsResponse> {
+  const automations = await AutomationRepo.listActiveByTriggerType({
+    type: payload.type,
+    session,
+  })
 
-  const automations = await AutomationModel.find({ 'trigger.type': type, 'removed': false, 'active': true })
-
-  const entity = await loadEntityByType(type, entityId)
-
-  if (!entity) {
-    throw new HttpError(400, `Entity not found: ${type} with ID ${entityId}`, 'ENTITY_NOT_FOUND')
+  if (!automations.length) {
+    return {
+      status: 'success',
+      code: 'AUTOMATIONS_RAN',
+      message: 'Automations run',
+    }
   }
 
   for (const automation of automations) {
-    const handler = automationHandlers[type]
-    if (handler) {
-      await handler({ ...automation.toObject(), entity, user })
+    const order = await OrderRepository.findOne({
+      payload: { id: payload.entityId },
+      session,
+    })
+
+    if (!order)
+      throw new HttpError(404, 'Order not found', 'ORDER_NOT_FOUND')
+
+    if (!matchesAutomationTriggerParams(order, payload.type, automation.trigger.params ?? []))
+      continue
+
+    if (!matchesAutomationConditions(order, automation.conditions ?? []))
+      continue
+
+    for (const action of automation.actions ?? []) {
+      await executeAction({
+        action,
+        orderId: order._id.toString(),
+        userId: payload.user,
+        session,
+      })
     }
   }
 
-  return { status: 'success', code: 'AUTOMATIONS_REMOVED', message: 'Automations removed' }
-}
-
-async function loadEntityByType(type: string, id: string): Promise<any> { // ENTITIES
-  switch (type) {
-    case 'order-created':
-      return await OrderModel.findById(id)
-    case 'order-updated':
-      return await OrderModel.findById(id)
-    case 'order-removed':
-      return await OrderModel.findById(id)
-
-    case 'money-transaction-created':
-      return await MoneyTransactionModel.findById(id)
-    case 'money-transaction-updated':
-      return await MoneyTransactionModel.findById(id)
-
-    default:
-      throw new Error(`Unsupported trigger type: ${type}`)
-  }
-}
-
-function evaluateConditions(conditions: AutomationTypes.Condition[], entity: Record<string, any>): boolean { // CONDITIONS
-  return conditions.every(({ field, operator, params }) => {
-    const value = entity[field]
-
-    switch (operator) {
-      case 'contains':
-        return Array.isArray(value) ? value.includes(params[0]) : value === params[0]
-
-      case 'not-contains':
-        return Array.isArray(value) ? !value.includes(params[0]) : value !== params[0]
-
-      case 'equals':
-        return value === params[0]
-
-      case 'not-equal':
-        return value !== params[0]
-
-      case 'in':
-        return params.includes(value)
-
-      default:
-        return false
-    }
-  })
-}
-
-async function applyActions(actions: AutomationTypes.Action[], entity: any, user: RequestUser): Promise<void> { // ACTIONS
-  for (const { field, params } of actions) {
-    switch (field) {
-      case 'order-status-update':
-        entity.orderStatus = params[0]
-        break
-      case 'order-source-update':
-        entity.orderSource = params[0]
-        break
-      case 'order-delivery-service-update':
-        entity.deliveryService = params[0]
-        break
-      case 'pay-order':
-        await OrderService.payOrder({ id: entity.id }, user)
-    }
-  }
-
-  if (typeof entity.save === 'function') {
-    return await entity.save()
+  return {
+    status: 'success',
+    code: 'AUTOMATIONS_RAN',
+    message: 'Automations run',
   }
 }

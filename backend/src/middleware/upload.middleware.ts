@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import multer from 'multer'
 import { v4 as uuidv4 } from 'uuid'
-import { STORAGE_PATHS } from '../config/constants'
+import { STORAGE_PATHS } from '@/config/constants'
 
 type UploadMode = 'single' | 'multiple' | 'fields'
 
@@ -13,6 +13,7 @@ interface UploadOptions {
   mode?: UploadMode
   maxCount?: number
   allowedMimeTypes?: string[]
+  allowedExtensions?: string[]
 }
 
 export function uploadMiddleware({
@@ -26,10 +27,14 @@ export function uploadMiddleware({
     'image/gif',
     'image/webp',
     'application/pdf',
+    'text/plain',
     'text/csv',
+    'application/csv',
     'application/json',
+    'application/vnd.ms-excel',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   ],
+  allowedExtensions,
 }: UploadOptions) {
   const storage = multer.diskStorage({
     destination: (req, file, cb) => {
@@ -45,7 +50,11 @@ export function uploadMiddleware({
   })
 
   const fileFilter = (req: Request, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
-    if (allowedMimeTypes.includes(file.mimetype)) {
+    const ext = path.extname(file.originalname).toLowerCase()
+    const mimeAllowed = allowedMimeTypes.includes(file.mimetype)
+    const extAllowed = allowedExtensions?.includes(ext) ?? false
+
+    if (mimeAllowed || extAllowed) {
       cb(null, true)
     }
     else {
@@ -66,7 +75,7 @@ export function uploadMiddleware({
         : upload.single(fieldName)
 
     handler(req, res, (err) => {
-      if (err instanceof multer.MulterError || err) {
+      if (err instanceof multer.MulterError || err instanceof Error) {
         return res.status(400).json({ error: err.message })
       }
       next()

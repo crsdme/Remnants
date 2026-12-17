@@ -1,103 +1,40 @@
-import type { Code, DateRange, IdType, LanguageString, Message, Pagination, Sorter, Status } from './common.type'
+import type {
+  UserRoleDTO,
+} from '@remnant/shared'
+import type { z } from 'zod'
+import type { userRoleDBSchema } from '../schemas'
+import {
+  createUserRoleSchema,
+  editUserRoleSchema,
+  getUserRoleSchema,
+  removeUserRoleSchema,
+} from '@remnant/shared'
 
-export interface UserRole {
-  id: IdType
-  names: LanguageString
-  permissions: string[]
-  priority: number
-  active: boolean
-  removed: boolean
-  createdAt: Date
-  updatedAt: Date
+export type UserRoleDB = z.infer<typeof userRoleDBSchema>
+
+export type GetUserRolesPayload = z.output<typeof getUserRoleSchema>
+export function parseGetUserRoles(x: unknown): GetUserRolesPayload {
+  return getUserRoleSchema.parse(x)
 }
 
-export interface getUserRolesResult {
-  status: Status
-  code: Code
-  message: Message
-  userRoles: UserRole[]
-  userRolesCount: number
+export type CreateUserRolesPayload = z.output<typeof createUserRoleSchema>
+export function parseCreateUserRoles(x: unknown): CreateUserRolesPayload {
+  return createUserRoleSchema.parse(x)
 }
 
-export interface getUserRolesFilters {
-  names: string
-  permissions: string[]
-  active: boolean[]
-  priority: number
-  createdAt: DateRange
-  updatedAt: DateRange
+export type EditUserRolesPayload = z.output<typeof editUserRoleSchema>
+export function parseEditUserRoles(x: unknown): EditUserRolesPayload {
+  return editUserRoleSchema.parse(x)
 }
 
-export interface getUserRolesSorters {
-  names: Sorter
-  permissions: Sorter
-  active: Sorter
-  priority: Sorter
-  updatedAt: Sorter
-  createdAt: Sorter
+export type RemoveUserRolesPayload = z.output<typeof removeUserRoleSchema>
+export function parseRemoveUserRoles(x: unknown): RemoveUserRolesPayload {
+  return removeUserRoleSchema.parse(x)
 }
 
-export interface getUserRolesParams {
-  filters?: Partial<getUserRolesFilters>
-  sorters?: Partial<getUserRolesSorters>
-  pagination?: Partial<Pagination>
-}
+export type GetUserRolesRepoPayload = GetUserRolesPayload
+export interface GetUserRolesRepoResult { items: UserRoleDTO[], total: number, page: number, pageSize: number }
 
-export interface createUserRoleResult {
-  status: Status
-  code: Code
-  message: Message
-  userRole: UserRole
-}
+export type CreateUserRolesRepoPayload = CreateUserRolesPayload
 
-export interface createUserRoleParams {
-  names: LanguageString
-  permissions: string[]
-  priority: number
-  active?: boolean
-}
-
-export interface editUserRoleResult {
-  status: Status
-  code: Code
-  message: Message
-  userRole: UserRole
-}
-
-export interface editUserRoleParams {
-  id: IdType
-  names: LanguageString
-  permissions: string[]
-  priority: number
-  active?: boolean
-}
-
-export interface removeUserRolesResult {
-  status: Status
-  code: Code
-  message: Message
-}
-
-export interface removeUserRolesParams {
-  ids: IdType[]
-}
-
-export interface importUserRolesResult {
-  status: Status
-  code: Code
-  message: Message
-}
-
-export interface importUserRolesParams {
-  file: Express.Multer.File
-}
-
-export interface duplicateUserRolesResult {
-  status: Status
-  code: Code
-  message: Message
-}
-
-export interface duplicateUserRolesParams {
-  ids: IdType[]
-}
+export type EditUserRolesRepoPayload = EditUserRolesPayload

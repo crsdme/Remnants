@@ -1,9 +1,9 @@
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
 
 import { useWatch } from 'react-hook-form'
-import { useTranslation } from 'react-i18next'
 import { useCashregisterAccountOptions, useCashregisterOptions, useCurrencyOptions, useExpenseCategoryOptions } from '@/api/hooks'
 import { AsyncSelectNew } from '@/components/AsyncSelectNew'
+import { FileUploadDnd, ORDER_FILE_ACCEPT } from '@/components/FileUploadDnd'
 import {
   Button,
   Form,
@@ -15,55 +15,67 @@ import {
   Input,
   Textarea,
 } from '@/components/ui'
-import { useExpenseContext } from '@/contexts'
+import { useAccountIdsWithCapability, useEntityIdsWithCapability, useLocale } from '@/utils/hooks'
+import { useExpenseContext } from '../context'
 
 export function ExpenseForm() {
-  const { t, i18n } = useTranslation()
-  const { isLoading, form, closeModal, submitExpenseForm } = useExpenseContext()
-
-  const onSubmit = (values) => {
-    submitExpenseForm(values)
-  }
+  const { t, language } = useLocale()
+  const { isLoading, isEdit, selectedExpense, form, files, setFiles, closeModal, submitExpenseForm } = useExpenseContext()
 
   const selectedCashregister = useWatch({ control: form.control, name: 'cashregister' })
   const selectedAccount = useWatch({ control: form.control, name: 'cashregisterAccount' })
 
-  const loadCashregisterOptions = useCashregisterOptions()
-  const loadExpenseCategoryOptions = useExpenseCategoryOptions()
-  const loadCashregisterAccountOptions = useCallback(
-    useCashregisterAccountOptions({
-      defaultFilters: {
-        cashregister: selectedCashregister ? [selectedCashregister] : [],
-      },
+  const expenseAccountIds = useAccountIdsWithCapability('viewExpenses')
+  const expenseCashregisterIds = useEntityIdsWithCapability('cashregisters', 'viewExpenses')
+  const accountFilters = useMemo(
+    () => ({
+      cashregister: selectedCashregister ? [selectedCashregister] : [],
+      ...(expenseAccountIds != null ? { ids: expenseAccountIds } : {}),
     }),
-    [selectedCashregister],
+    [expenseAccountIds, selectedCashregister],
   )
-
-  const loadCurrencyOptions = useCallback(
-    useCurrencyOptions({
-      defaultFilters: {
-        cashregisterAccount: selectedAccount ? [selectedAccount] : [],
-      },
-    }),
+  const currencyFilters = useMemo(
+    () => ({ cashregisterAccount: selectedAccount ? [selectedAccount] : [] }),
     [selectedAccount],
   )
 
+  const loadCashregisterOptions = useCashregisterOptions()
+  const loadExpenseCashregisterOptions = useCallback(
+    async (params?: { query?: string, selectedValue?: string[] }) => {
+      const options = await loadCashregisterOptions(params)
+      if (expenseCashregisterIds == null)
+        return options
+      const allowed = new Set(expenseCashregisterIds)
+      return options.filter(option => allowed.has(option.id))
+    },
+    [expenseCashregisterIds, loadCashregisterOptions],
+  )
+  const loadExpenseCategoryOptions = useExpenseCategoryOptions()
+  const loadCashregisterAccountOptions = useCashregisterAccountOptions({ defaultFilters: accountFilters })
+  const loadCurrencyOptions = useCurrencyOptions({ defaultFilters: currencyFilters })
+
   return (
     <Form {...form}>
-      <form className="w-full space-y-1" onSubmit={form.handleSubmit(onSubmit)}>
+      <form
+        className="w-full space-y-1"
+        onSubmit={(e) => { void form.handleSubmit(submitExpenseForm)(e) }}
+      >
         <div className="flex gap-2 w-full">
           <FormField
             control={form.control}
             name="cashregister"
             render={({ field }) => (
               <FormItem className="flex-1">
-                <FormLabel>{t('page.expenses.form.cashregister')}</FormLabel>
+                <FormLabel>
+                  {t('page.expenses.form.cashregister')}
+                  <span className="text-destructive ml-1">*</span>
+                </FormLabel>
                 <FormControl>
                   <AsyncSelectNew
                     {...field}
-                    loadOptions={loadCashregisterOptions}
-                    renderOption={e => e.names[i18n.language]}
-                    getDisplayValue={e => e.names[i18n.language]}
+                    loadOptions={loadExpenseCashregisterOptions}
+                    renderOption={e => e.names[language]}
+                    getDisplayValue={e => e.names[language]}
                     getOptionValue={e => e.id}
                     disabled={isLoading}
                     onChange={(e) => {
@@ -73,7 +85,7 @@ export function ExpenseForm() {
                     }}
                     name="cashregister"
                     clearable
-                    selectFirstOption
+                    selectFirstOption={!isEdit}
                   />
                 </FormControl>
                 <FormMessage />
@@ -86,13 +98,17 @@ export function ExpenseForm() {
             name="cashregisterAccount"
             render={({ field }) => (
               <FormItem className="flex-1">
-                <FormLabel>{t('page.expenses.form.cashregisterAccount')}</FormLabel>
+                <FormLabel>
+                  {t('page.expenses.form.cashregisterAccount')}
+                  <span className="text-destructive ml-1">*</span>
+                </FormLabel>
                 <FormControl>
                   <AsyncSelectNew
+                    key={selectedCashregister || 'no-cashregister'}
                     {...field}
                     loadOptions={loadCashregisterAccountOptions}
-                    renderOption={e => e.names[i18n.language]}
-                    getDisplayValue={e => e.names[i18n.language]}
+                    renderOption={e => e.names[language]}
+                    getDisplayValue={e => e.names[language]}
                     getOptionValue={e => e.id}
                     disabled={isLoading || !selectedCashregister}
                     onChange={(e) => {
@@ -101,7 +117,7 @@ export function ExpenseForm() {
                     }}
                     name="cashregisterAccount"
                     clearable
-                    selectFirstOption
+                    selectFirstOption={!isEdit}
                   />
                 </FormControl>
                 <FormMessage />
@@ -115,7 +131,10 @@ export function ExpenseForm() {
           name="amount"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>{t('page.expenses.form.amount')}</FormLabel>
+              <FormLabel>
+                {t('page.expenses.form.amount')}
+                <span className="text-destructive ml-1">*</span>
+              </FormLabel>
               <div className="flex items-center gap-2">
                 <FormControl>
                   <Input
@@ -132,15 +151,16 @@ export function ExpenseForm() {
                   name="currency"
                   render={({ field: currencyField }) => (
                     <AsyncSelectNew
+                      key={selectedAccount || 'no-account'}
                       {...currencyField}
                       loadOptions={loadCurrencyOptions}
-                      renderOption={e => e.symbols[i18n.language]}
-                      getDisplayValue={e => e.symbols[i18n.language]}
+                      renderOption={e => e.symbols[language]}
+                      getDisplayValue={e => e.symbols[language]}
                       getOptionValue={e => e.id}
                       disabled={isLoading || !selectedAccount}
                       clearable
                       triggerClassName="flex-1 max-w-[80px]"
-                      selectFirstOption
+                      selectFirstOption={!isEdit}
                       placeholder="..."
                     />
                   )}
@@ -156,14 +176,17 @@ export function ExpenseForm() {
           name="categories"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>{t('page.expenses.form.categories')}</FormLabel>
+              <FormLabel>
+                {t('page.expenses.form.categories')}
+                <span className="text-destructive ml-1">*</span>
+              </FormLabel>
               <div className="flex items-center gap-2">
                 <FormControl>
                   <AsyncSelectNew
                     {...field}
                     loadOptions={loadExpenseCategoryOptions}
-                    renderOption={e => e.names[i18n.language]}
-                    getDisplayValue={e => e.names[i18n.language]}
+                    renderOption={e => e.names[language]}
+                    getDisplayValue={e => e.names[language]}
                     getOptionValue={e => e.id}
                     disabled={isLoading}
                     searchable
@@ -177,6 +200,22 @@ export function ExpenseForm() {
             </FormItem>
           )}
         />
+
+        <div className="space-y-2 pt-1 pb-5">
+          <p className="text-sm font-medium leading-none">
+            {t('page.expenses.form.files')}
+          </p>
+          <FileUploadDnd
+            key={selectedExpense?.id ?? 'new-expense'}
+            files={files}
+            setFiles={setFiles}
+            isLoading={isLoading}
+            variant="button"
+            accept={ORDER_FILE_ACCEPT}
+            maxSizeMb={10}
+            hint={t('page.expenses.form.files-hint')}
+          />
+        </div>
 
         <FormField
           control={form.control}

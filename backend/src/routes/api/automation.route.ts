@@ -1,33 +1,46 @@
+import type { RequestHandler } from 'express'
+import {
+  createAutomationResponseSchema,
+  createAutomationSchema,
+  editAutomationResponseSchema,
+  editAutomationSchema,
+  getAutomationsResponseSchema,
+  getAutomationsSchema,
+  removeAutomationsResponseSchema,
+  removeAutomationsSchema,
+} from '@remnant/shared'
 import { Router } from 'express'
-import * as AutomationController from '../../controllers/automation.controller'
-import { validateBodyRequest, validateQueryRequest } from '../../middleware/'
-import { checkPermissions } from '../../middleware/permission.middleware'
-import { createAutomationSchema, editAutomationSchema, getAutomationsSchema, removeAutomationsSchema } from '../../schemas/automation.schema'
+import * as AutomationController from '@/controllers/automation.controller'
+import { checkPermissions, validateBodyRequest, validateQueryRequest, validateResponse } from '@/middleware'
 
 const router = Router()
 
 router.get(
   '/get',
   validateQueryRequest(getAutomationsSchema),
-  AutomationController.get,
+  validateResponse(getAutomationsResponseSchema),
+  AutomationController.get as RequestHandler,
 )
 router.post(
   '/create',
   validateBodyRequest(createAutomationSchema),
   checkPermissions('automation.create'),
-  AutomationController.create,
+  validateResponse(createAutomationResponseSchema),
+  AutomationController.create as RequestHandler,
 )
 router.post(
   '/edit',
   validateBodyRequest(editAutomationSchema),
   checkPermissions('automation.edit'),
-  AutomationController.edit,
+  validateResponse(editAutomationResponseSchema),
+  AutomationController.edit as RequestHandler,
 )
 router.post(
   '/remove',
   validateBodyRequest(removeAutomationsSchema),
   checkPermissions('automation.remove'),
-  AutomationController.remove,
+  validateResponse(removeAutomationsResponseSchema),
+  AutomationController.remove as RequestHandler,
 )
 
 export default router

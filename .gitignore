@@ -1,3 +1,7 @@
+# Host-specific Docker / CI
+docker-compose.override.yml
+Jenkinsfile
+
 # Logs
 logs
 *.log

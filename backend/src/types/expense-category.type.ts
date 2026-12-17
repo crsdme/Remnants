@@ -1,82 +1,40 @@
-import type { SUPPORTED_LANGUAGES_TYPE } from '../config/constants'
-import type { Code, DateRange, IdType, LanguageString, Message, Pagination, Sorter, Status } from './common.type'
+import type {
+  ExpenseCategoryDTO,
+} from '@remnant/shared'
+import type { z } from 'zod'
+import type { expenseCategoryDBSchema } from '../schemas'
+import {
+  createExpenseCategorySchema,
+  editExpenseCategorySchema,
+  getExpenseCategoriesSchema,
+  removeExpenseCategoriesSchema,
+} from '@remnant/shared'
 
-export interface ExpenseCategory {
-  id: IdType
-  names: LanguageString
-  color: string
-  comment: string
-  priority: number
-  removed: boolean
-  createdAt: Date
-  updatedAt: Date
+export type ExpenseCategoryDB = z.infer<typeof expenseCategoryDBSchema>
+
+export type GetExpenseCategoriesPayload = z.output<typeof getExpenseCategoriesSchema>
+export function parseGetExpenseCategories(x: unknown): GetExpenseCategoriesPayload {
+  return getExpenseCategoriesSchema.parse(x)
 }
 
-export interface getExpenseCategoriesResult {
-  status: Status
-  code: Code
-  message: Message
-  expenseCategories: ExpenseCategory[]
-  expenseCategoriesCount: number
+export type CreateExpenseCategoriesPayload = z.output<typeof createExpenseCategorySchema>
+export function parseCreateExpenseCategories(x: unknown): CreateExpenseCategoriesPayload {
+  return createExpenseCategorySchema.parse(x)
 }
 
-export interface getExpenseCategoriesFilters {
-  ids: IdType[]
-  names: LanguageString
-  color: string
-  comment: string
-  priority: number
-  createdAt: DateRange
-  updatedAt: DateRange
+export type EditExpenseCategoriesPayload = z.output<typeof editExpenseCategorySchema>
+export function parseEditExpenseCategories(x: unknown): EditExpenseCategoriesPayload {
+  return editExpenseCategorySchema.parse(x)
 }
 
-export interface getExpenseCategoriesSorters {
-  priority: Sorter
-  updatedAt: Sorter
-  createdAt: Sorter
+export type RemoveExpenseCategoriesPayload = z.output<typeof removeExpenseCategoriesSchema>
+export function parseRemoveExpenseCategories(x: unknown): RemoveExpenseCategoriesPayload {
+  return removeExpenseCategoriesSchema.parse(x)
 }
 
-export interface getExpenseCategoriesParams {
-  filters?: Partial<getExpenseCategoriesFilters>
-  sorters?: Partial<getExpenseCategoriesSorters>
-  pagination?: Partial<Pagination>
-}
+export type GetExpenseCategoriesRepoPayload = GetExpenseCategoriesPayload
+export interface GetExpenseCategoriesRepoResult { items: ExpenseCategoryDTO[], total: number, page: number, pageSize: number }
 
-export interface createExpenseCategoryResult {
-  status: Status
-  code: Code
-  message: Message
-  expenseCategory: ExpenseCategory
-}
+export type CreateExpenseCategoriesRepoPayload = CreateExpenseCategoriesPayload
 
-export interface createExpenseCategoryParams {
-  names: LanguageString
-  color: string
-  comment?: string
-  priority?: number
-}
-
-export interface editExpenseCategoryResult {
-  status: Status
-  code: Code
-  message: Message
-  expenseCategory: ExpenseCategory
-}
-
-export interface editExpenseCategoryParams {
-  id: IdType
-  names: LanguageString
-  color: string
-  comment?: string
-  priority?: number
-}
-
-export interface removeExpenseCategoriesResult {
-  status: Status
-  code: Code
-  message: Message
-}
-
-export interface removeExpenseCategoriesParams {
-  ids: IdType[]
-}
+export type EditExpenseCategoriesRepoPayload = EditExpenseCategoriesPayload

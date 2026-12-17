@@ -1,52 +1,49 @@
+import type { RequestHandler } from 'express'
+import {
+  createUnitResponseSchema,
+  createUnitSchema,
+  editUnitResponseSchema,
+  editUnitSchema,
+  getUnitSchema,
+  getUnitsResponseSchema,
+  removeUnitSchema,
+  removeUnitsResponseSchema,
+} from '@remnant/shared'
 import { Router } from 'express'
-import * as UnitController from '../../controllers/unit.controller'
-import { uploadMiddleware, validateBodyRequest, validateQueryRequest, validateUpload } from '../../middleware/'
-import { checkPermissions } from '../../middleware/permission.middleware'
-import { batchUnitSchema, createUnitSchema, duplicateUnitSchema, editUnitSchema, getUnitSchema, removeUnitSchema } from '../../schemas/unit.schema'
+import * as UnitController from '@/controllers/unit.controller'
+import { checkPermissions, validateBodyRequest, validateQueryRequest, validateResponse } from '@/middleware'
 
 const router = Router()
 
 router.get(
   '/get',
   validateQueryRequest(getUnitSchema),
-  UnitController.get,
+  validateResponse(getUnitsResponseSchema),
+  UnitController.get as RequestHandler,
 )
+
 router.post(
   '/create',
   checkPermissions('unit.create'),
   validateBodyRequest(createUnitSchema),
-  UnitController.create,
+  validateResponse(createUnitResponseSchema),
+  UnitController.create as RequestHandler,
 )
+
 router.post(
   '/edit',
   checkPermissions('unit.edit'),
   validateBodyRequest(editUnitSchema),
-  UnitController.edit,
+  validateResponse(editUnitResponseSchema),
+  UnitController.edit as RequestHandler,
 )
+
 router.post(
   '/remove',
   checkPermissions('unit.remove'),
   validateBodyRequest(removeUnitSchema),
-  UnitController.remove,
-)
-router.post(
-  '/batch',
-  checkPermissions('unit.batch'),
-  validateBodyRequest(batchUnitSchema),
-  UnitController.batch,
-)
-router.post(
-  '/import',
-  checkPermissions('unit.import'),
-  uploadMiddleware({ fieldName: 'file', storageKey: 'import' }),
-  validateUpload('file'),
-  UnitController.importHandler,
-)
-router.post(
-  '/duplicate',
-  checkPermissions('unit.duplicate'),
-  validateBodyRequest(duplicateUnitSchema),
-  UnitController.duplicate,
+  validateResponse(removeUnitsResponseSchema),
+  UnitController.remove as RequestHandler,
 )
 
 export default router

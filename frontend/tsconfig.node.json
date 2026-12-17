@@ -5,21 +5,27 @@
     "lib": ["ES2023"],
     "moduleDetection": "force",
     "module": "ESNext",
-
-    /* Bundler mode */
     "moduleResolution": "bundler",
+    "types": ["node"],
     "allowImportingTsExtensions": true,
-
-    /* Linting */
+    "allowJs": true,
+    "checkJs": true,
     "strict": true,
     "noFallthroughCasesInSwitch": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noEmit": true,
+    "noUncheckedSideEffectImports": true,
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true,
     "isolatedModules": true,
-    "skipLibCheck": true,
-    "noUncheckedSideEffectImports": true
+    "skipLibCheck": true
   },
-  "include": ["vite.config.ts"],
+  "include": [
+    "vite.config.ts",
+    "vite.config.js",
+    "eslint.config.ts",
+    "eslint.config.js"
+  ],
   "exclude": ["node_modules", "dist", "build"]
 }

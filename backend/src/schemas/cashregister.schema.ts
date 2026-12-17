@@ -1,43 +1,21 @@
-import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi'
+import { idSchema, languageStringSchema, numberFromStringSchema } from '@remnant/shared'
 import { z } from 'zod'
-import { booleanArraySchema, dateRangeSchema, idSchema, languageStringSchema, numberFromStringSchema, paginationSchema, sorterParamsSchema } from './common'
+import { cashregisterAccountDBPopulatedSchema } from './cashregister-account.schema'
 
-extendZodWithOpenApi(z)
-
-export const getCashregistersSchema = z.object({
-  filters: z.object({
-    names: z.string().trim().optional(),
-    language: z.string().optional().default('en'),
-    active: booleanArraySchema.optional(),
-    priority: numberFromStringSchema.optional(),
-    createdAt: dateRangeSchema.optional(),
-    updatedAt: dateRangeSchema.optional(),
-  }).optional().default({}),
-  sorters: z.object({
-    names: sorterParamsSchema.optional(),
-    active: sorterParamsSchema.optional(),
-    priority: sorterParamsSchema.optional(),
-    updatedAt: sorterParamsSchema.optional(),
-    createdAt: sorterParamsSchema.optional(),
-  }).optional().default({}),
-  pagination: paginationSchema.optional().default({}),
-})
-
-export const createCashregisterSchema = z.object({
+export const cashregisterDBSchema = z.object({
+  _id: idSchema,
+  seq: numberFromStringSchema,
   names: languageStringSchema,
-  priority: z.number().optional().default(0),
-  accounts: z.array(idSchema).optional().default([]),
-  active: z.boolean().optional().default(true),
+  accountIds: z.array(idSchema),
+  priority: z.number(),
+  active: z.boolean(),
+  removed: z.boolean().default(false),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
 })
 
-export const editCashregisterSchema = z.object({
-  id: idSchema,
-  names: languageStringSchema,
-  priority: z.number().optional().default(0),
-  accounts: z.array(idSchema).optional().default([]),
-  active: z.boolean().optional().default(true),
-})
-
-export const removeCashregistersSchema = z.object({
-  ids: z.array(idSchema).min(1),
+export const cashregisterDBPopulatedSchema = cashregisterDBSchema.omit({
+  accountIds: true,
+}).extend({
+  accounts: z.array(cashregisterAccountDBPopulatedSchema),
 })

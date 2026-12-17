@@ -1,92 +1,74 @@
-import type { Code, DateRange, IdType, Message, Pagination, Sorter, Status } from './common.type'
+import type { z } from 'zod'
 
-export interface SyncEntry {
-  id: IdType
-  sourceType: string
-  sourceId: IdType
-  site: IdType
-  externalId: IdType
-  status: 'pending' | 'synced' | 'error'
-  syncedAt: Date
-  lastError: string
-  createdAt: Date
-  updatedAt: Date
+import type {
+  createSyncEntryResponseSchema,
+  editSyncEntryResponseSchema,
+  getSyncEntriesResponseSchema,
+  removeSyncEntriesResponseSchema,
+  syncEntryDBSchema,
+  syncEntrySchema,
+  syncProductCreateResponseSchema,
+  syncProductCreateSchema,
+  syncProductEditResponseSchema,
+  syncProductEditSchema,
+
+  syncProductQuantityResponseSchema,
+  syncProductQuantitySchema,
+} from '@/schemas/'
+import {
+  createSyncEntrySchema,
+  editSyncEntrySchema,
+  getSyncEntriesSchema,
+  removeSyncEntriesSchema,
+} from '@/schemas/'
+
+export type SyncEntryDB = z.infer<typeof syncEntryDBSchema>
+
+export type CreateSyncEntryPayload = z.output<typeof createSyncEntrySchema>
+export function parseCreateSyncEntry(x: unknown): CreateSyncEntryPayload {
+  return createSyncEntrySchema.parse(x)
 }
 
-export interface getSyncEntriesResult {
-  status: Status
-  code: Code
-  message: Message
-  syncEntries: SyncEntry[]
-  syncEntriesCount: number
+export type EditSyncEntryPayload = z.output<typeof editSyncEntrySchema>
+export function parseEditSyncEntry(x: unknown): EditSyncEntryPayload {
+  return editSyncEntrySchema.parse(x)
 }
 
-export interface getSyncEntriesFilters {
-  id: IdType
-  sourceType: string
-  sourceId: IdType
-  site: IdType
-  externalId: IdType
-  status: 'pending' | 'synced' | 'error'
-  syncedAt: DateRange
-  createdAt: DateRange
-  updatedAt: DateRange
+export type RemoveSyncEntriesPayload = z.output<typeof removeSyncEntriesSchema>
+export function parseRemoveSyncEntries(x: unknown): RemoveSyncEntriesPayload {
+  return removeSyncEntriesSchema.parse(x)
 }
 
-export interface getSyncEntriesSorters {
-  syncedAt: Sorter
-  createdAt: Sorter
-  updatedAt: Sorter
+export type GetSyncEntriesPayload = z.output<typeof getSyncEntriesSchema>
+export function parseGetSyncEntries(x: unknown): GetSyncEntriesPayload {
+  return getSyncEntriesSchema.parse(x)
 }
 
-export interface getSyncEntriesParams {
-  filters?: Partial<getSyncEntriesFilters>
-  sorters?: Partial<getSyncEntriesSorters>
-  pagination?: Partial<Pagination>
-}
+export type SyncProductCreatePayload = z.output<typeof syncProductCreateSchema>
 
-export interface createSyncEntryResult {
-  status: Status
-  code: Code
-  message: Message
-  syncEntry: SyncEntry
-}
+export type SyncProductEditPayload = z.output<typeof syncProductEditSchema>
 
-export interface createSyncEntryParams {
-  sourceType: string
-  site: IdType
-}
+export type SyncProductQuantityPayload = z.output<typeof syncProductQuantitySchema>
 
-export interface editSyncEntryResult {
-  status: Status
-  code: Code
-  message: Message
-  syncEntry: SyncEntry
-}
+export type GetSyncEntriesRepoPayload = GetSyncEntriesPayload
+export interface GetSyncEntriesRepoResult { items: SyncEntryDTO[], total: number, page: number, pageSize: number }
 
-export interface editSyncEntryParams {
-  id: IdType
-  sourceType: string
-  site: IdType
-}
+export type CreateSyncEntryRepoPayload = CreateSyncEntryPayload
 
-export interface removeSyncEntriesResult {
-  status: Status
-  code: Code
-  message: Message
-}
+export type EditSyncEntryRepoPayload = EditSyncEntryPayload
 
-export interface removeSyncEntriesParams {
-  ids: IdType[]
-}
+export type SyncEntryDTO = z.infer<typeof syncEntrySchema>
 
-export interface syncProductToSiteResult {
-  status: Status
-  code: Code
-  message: Message
-}
+export type GetSyncEntriesResponse = z.infer<typeof getSyncEntriesResponseSchema>
 
-export interface syncProductToSiteParams {
-  site: IdType
-  productId: IdType
-}
+export type CreateSyncEntryResponse = z.infer<typeof createSyncEntryResponseSchema>
+
+export type EditSyncEntryResponse = z.infer<typeof editSyncEntryResponseSchema>
+
+export type RemoveSyncEntriesResponse = z.infer<typeof removeSyncEntriesResponseSchema>
+
+export type SyncProductCreateResponse = z.infer<typeof syncProductCreateResponseSchema>
+
+export type SyncProductEditResponse = z.infer<typeof syncProductEditResponseSchema>
+
+export type SyncProductQuantityResponse = z.infer<typeof syncProductQuantityResponseSchema>

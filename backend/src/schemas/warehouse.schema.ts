@@ -1,38 +1,12 @@
-import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi'
+import { idSchema, languageStringSchema } from '@remnant/shared'
 import { z } from 'zod'
-import { booleanArraySchema, dateRangeSchema, idSchema, languageStringSchema, numberFromStringSchema, paginationSchema, sorterParamsSchema } from './common'
 
-extendZodWithOpenApi(z)
-
-export const getWarehousesSchema = z.object({
-  pagination: paginationSchema.optional(),
-  filters: z.object({
-    ids: z.array(idSchema).optional(),
-    names: z.string().optional(),
-    priority: numberFromStringSchema.optional(),
-    active: booleanArraySchema.optional(),
-    createdAt: dateRangeSchema.optional(),
-    updatedAt: dateRangeSchema.optional(),
-  }).optional().default({}),
-  sorters: z.object({
-    priority: sorterParamsSchema.optional(),
-    active: sorterParamsSchema.optional(),
-  }).optional().default({}),
-})
-
-export const createWarehousesSchema = z.object({
+export const warehouseDBSchema = z.object({
+  _id: idSchema,
   names: languageStringSchema,
   priority: z.number(),
-  active: z.boolean().optional(),
-})
-
-export const editWarehousesSchema = z.object({
-  id: idSchema,
-  names: languageStringSchema,
-  priority: numberFromStringSchema,
-  active: z.boolean().optional(),
-})
-
-export const removeWarehousesSchema = z.object({
-  ids: z.array(idSchema).min(1),
+  active: z.boolean(),
+  removed: z.boolean().default(false),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
 })

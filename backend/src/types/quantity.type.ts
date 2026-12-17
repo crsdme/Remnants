@@ -1,87 +1,46 @@
-import type { Code, IdType, Message, Pagination, Sorter, Status } from './common.type'
+import type {
+  QuantityDTO,
+} from '@remnant/shared'
+import type { z } from 'zod'
+import type { quantityDBSchema } from '../schemas'
+import {
+  countQuantitiesSchema,
+  createQuantitiesSchema,
+  editQuantitiesSchema,
+  getQuantitiesSchema,
+  removeQuantitiesSchema,
+} from '@remnant/shared'
 
-export interface Quantity {
-  id: IdType
-  count: number
-  product: IdType
-  warehouse: IdType
-  status: 'available' | 'reserved' | 'sold'
-  createdAt: Date
-  updatedAt: Date
+export type QuantityDB = z.infer<typeof quantityDBSchema>
+
+export type CreateQuantityPayload = z.output<typeof createQuantitiesSchema>
+export function parseCreateQuantity(x: unknown): CreateQuantityPayload {
+  return createQuantitiesSchema.parse(x)
 }
 
-export interface getQuantitiesResult {
-  status: Status
-  code: Code
-  message: Message
-  quantities: Quantity[]
-  quantitiesCount: number
+export type EditQuantityPayload = z.output<typeof editQuantitiesSchema>
+export function parseEditQuantity(x: unknown): EditQuantityPayload {
+  return editQuantitiesSchema.parse(x)
 }
 
-export interface getQuantitiesFilters {
-  product: IdType
-  warehouse: IdType
-  status: 'available' | 'reserved' | 'sold'
-  count: number
+export type RemoveQuantityPayload = z.output<typeof removeQuantitiesSchema>
+export function parseRemoveQuantity(x: unknown): RemoveQuantityPayload {
+  return removeQuantitiesSchema.parse(x)
 }
 
-export interface getQuantitiesSorters {
-  count: Sorter
-  status: Sorter
-  warehouse: Sorter
+export type GetQuantitiesPayload = z.output<typeof getQuantitiesSchema>
+export function parseGetQuantities(x: unknown): GetQuantitiesPayload {
+  return getQuantitiesSchema.parse(x)
 }
 
-export interface getQuantitiesParams {
-  filters?: Partial<getQuantitiesFilters>
-  sorters?: Partial<getQuantitiesSorters>
-  pagination?: Partial<Pagination>
-}
+export type GetQuantitiesRepoPayload = GetQuantitiesPayload
+export interface GetQuantitiesRepoResult { items: QuantityDTO[], total: number, page: number, pageSize: number }
 
-export interface createQuantitiesResult {
-  status: Status
-  code: Code
-  message: Message
-  quantity: Quantity
-}
+export type CreateQuantityRepoPayload = CreateQuantityPayload
 
-export interface createQuantitiesParams {
-  count: number
-  product: IdType
-  warehouse: IdType
-}
+export type EditQuantityRepoPayload = EditQuantityPayload
 
-export interface countQuantitiesResult {
-  status: Status
-  code: Code
-  message: Message
-}
-
-export interface countQuantitiesParams {
-  count: number
-  product: IdType
-  warehouse: IdType
-}
-
-export interface editQuantitiesResult {
-  status: Status
-  code: Code
-  message: Message
-  quantity: Quantity
-}
-
-export interface editQuantitiesParams {
-  id: IdType
-  count: number
-  product: IdType
-  warehouse: IdType
-}
-
-export interface removeQuantitiesResult {
-  status: Status
-  code: Code
-  message: Message
-}
-
-export interface removeQuantitiesParams {
-  ids: IdType[]
+export type CountQuantitiesPayload = z.output<typeof countQuantitiesSchema>
+export function parseCountQuantities(x: unknown): CountQuantitiesPayload {
+  return countQuantitiesSchema.parse(x)
 }

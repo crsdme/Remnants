@@ -1,9 +1,22 @@
-import type { NextFunction, Request, Response } from 'express'
-import * as ProductPropertyOptionService from '../services/product-property-option.service'
+import type { NextFunction, Response } from 'express'
+import type {
+  CreateProductPropertyOptionPayload,
+  EditProductPropertyOptionPayload,
+  GetProductPropertyOptionsPayload,
+  RemoveProductPropertyOptionsPayload,
+  ValidatedRequest,
+} from '@/types'
+import * as ProductPropertyOptionService from '@/services/product-property-option.service'
 
-export async function get(req: Request, res: Response, next: NextFunction) {
+export async function get(
+  req: ValidatedRequest<GetProductPropertyOptionsPayload, never>,
+  res: Response,
+  next: NextFunction,
+) {
   try {
-    const serviceResponse = await ProductPropertyOptionService.get(req.body)
+    const serviceResponse = await ProductPropertyOptionService.get({
+      payload: req.validated.query,
+    })
 
     res.status(200).json(serviceResponse)
   }
@@ -12,9 +25,16 @@ export async function get(req: Request, res: Response, next: NextFunction) {
   }
 }
 
-export async function create(req: Request, res: Response, next: NextFunction) {
+export async function create(
+  req: ValidatedRequest<CreateProductPropertyOptionPayload, never>,
+  res: Response,
+  next: NextFunction,
+) {
   try {
-    const serviceResponse = await ProductPropertyOptionService.create(req.body)
+    const serviceResponse = await ProductPropertyOptionService.create({
+      payload: req.validated.body,
+      user: req.user,
+    })
 
     res.status(201).json(serviceResponse)
   }
@@ -23,9 +43,16 @@ export async function create(req: Request, res: Response, next: NextFunction) {
   }
 }
 
-export async function edit(req: Request, res: Response, next: NextFunction) {
+export async function edit(
+  req: ValidatedRequest<EditProductPropertyOptionPayload, never>,
+  res: Response,
+  next: NextFunction,
+) {
   try {
-    const serviceResponse = await ProductPropertyOptionService.edit(req.body)
+    const serviceResponse = await ProductPropertyOptionService.edit({
+      payload: req.validated.body,
+      user: req.user,
+    })
 
     res.status(200).json(serviceResponse)
   }
@@ -34,9 +61,16 @@ export async function edit(req: Request, res: Response, next: NextFunction) {
   }
 }
 
-export async function remove(req: Request, res: Response, next: NextFunction) {
+export async function remove(
+  req: ValidatedRequest<RemoveProductPropertyOptionsPayload, never>,
+  res: Response,
+  next: NextFunction,
+) {
   try {
-    const serviceResponse = await ProductPropertyOptionService.remove(req.body)
+    const serviceResponse = await ProductPropertyOptionService.remove({
+      payload: req.validated.body,
+      user: req.user,
+    })
 
     res.status(200).json(serviceResponse)
   }

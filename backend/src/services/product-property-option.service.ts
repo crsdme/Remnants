@@ -1,110 +1,111 @@
-import type * as ProductPropertyOptionTypes from '../types/product-property-option.type'
-import { ProductPropertyModel, ProductPropertyOptionModel } from '../models'
-import { HttpError } from '../utils/httpError'
-import { buildQuery, buildSortQuery } from '../utils/queryBuilder'
+import type {
+  AuthUser,
+  CreateProductPropertyOptionResponse,
+  EditProductPropertyOptionResponse,
+  GetProductPropertyOptionsResponse,
+  RemoveProductPropertyOptionsResponse,
+} from '@remnant/shared'
+import type {
+  CreateProductPropertyOptionPayload,
+  EditProductPropertyOptionPayload,
+  GetProductPropertyOptionsPayload,
+  RemoveProductPropertyOptionsPayload,
+} from '@/types'
+import { mapProductPropertyOptionToDTO } from '@/mappers/'
+import * as ProductPropertyOptionRepo from '@/repositories/product-property-option.repo'
+import * as ProductPropertyRepo from '@/repositories/product-property.repo'
+import * as AuditLogsService from '@/services/audit-logs.service'
+import { HttpError } from '@/utils/'
 
-export async function get(payload: ProductPropertyOptionTypes.getProductPropertyOptionsParams): Promise<ProductPropertyOptionTypes.getProductPropertyOptionsResult> {
-  const { current = 1, pageSize = 10 } = payload.pagination || {}
+export async function get({ payload }: { payload: GetProductPropertyOptionsPayload }): Promise<GetProductPropertyOptionsResponse> {
+  const { items, total, page, pageSize } = await ProductPropertyOptionRepo.list(payload)
 
-  const {
-    ids = [],
-    names = '',
-    language = 'en',
-    priority = undefined,
-    active = undefined,
-    productProperty = undefined,
-    createdAt = {
-      from: undefined,
-      to: undefined,
-    },
-    updatedAt = {
-      from: undefined,
-      to: undefined,
-    },
-  } = payload.filters || {}
-
-  const sorters = buildSortQuery(payload.sorters || {}, { priority: 1 })
-
-  const filterRules = {
-    _id: { type: 'array' },
-    names: { type: 'string', langAware: true },
-    active: { type: 'array' },
-    priority: { type: 'exact' },
-    productProperty: { type: 'exact' },
-    createdAt: { type: 'dateRange' },
-    updatedAt: { type: 'dateRange' },
-  } as const
-
-  const query = buildQuery({
-    filters: { _id: ids, names, priority, active, createdAt, updatedAt, productProperty },
-    rules: filterRules,
-    language,
-  })
-
-  const pipeline = [
-    {
-      $match: query,
-    },
-    {
-      $sort: sorters,
-    },
-    {
-      $facet: {
-        documents: [
-          { $skip: (current - 1) * pageSize },
-          { $limit: pageSize },
-        ],
-        totalCount: [
-          { $count: 'count' },
-        ],
+  return {
+    status: 'success',
+    code: 'PRODUCT_PROPERTY_OPTIONS_FETCHED',
+    message: 'Product property options fetched',
+    data: {
+      items,
+      pagination: {
+        page,
+        pageSize,
+        total,
       },
     },
-  ]
-
-  const productPropertiesOptionsRaw = await ProductPropertyOptionModel.aggregate(pipeline).exec()
-
-  const productPropertiesOptions = productPropertiesOptionsRaw[0].documents.map((doc: any) => ProductPropertyOptionModel.hydrate(doc))
-  const productPropertiesOptionsCount = productPropertiesOptionsRaw[0].totalCount[0]?.count || 0
-
-  return { status: 'success', code: 'PRODUCT_PROPERTY_OPTIONS_FETCHED', message: 'Product property options fetched', productPropertiesOptions, productPropertiesOptionsCount }
+  }
 }
 
-export async function create(payload: ProductPropertyOptionTypes.createProductPropertyOptionParams): Promise<ProductPropertyOptionTypes.createProductPropertyOptionResult> {
-  const productPropertyOption = await ProductPropertyOptionModel.create(payload)
+export async function create({ payload, user }: { payload: CreateProductPropertyOptionPayload, user?: AuthUser }): Promise<CreateProductPropertyOptionResponse> {
+  const productPropertyOption = await ProductPropertyOptionRepo.createOne(payload)
 
-  await ProductPropertyModel.updateOne({ _id: payload.productProperty }, { $push: { options: productPropertyOption._id } })
+  if (productPropertyOption === null)
+    throw new HttpError(400, 'Product property option not created', 'PRODUCT_PROPERTY_OPTION_NOT_CREATED')
 
-  return { status: 'success', code: 'PRODUCT_PROPERTY_OPTION_CREATED', message: 'Product property option created', productPropertyOption }
+  await ProductPropertyRepo.updateOptions(payload.productPropertyId, { $push: { optionIds: productPropertyOption._id } })
+
+  await AuditLogsService.record({
+    resourceType: 'product-property-option',
+    resourceId: productPropertyOption._id.toString(),
+    action: 'create',
+    before: null,
+    after: productPropertyOption,
+    createdBy: user?.id,
+  })
+
+  return {
+    status: 'success',
+    code: 'PRODUCT_PROPERTY_OPTION_CREATED',
+    message: 'Product property option created',
+    data: mapProductPropertyOptionToDTO(productPropertyOption),
+  }
 }
 
-export async function edit(payload: ProductPropertyOptionTypes.editProductPropertyOptionParams): Promise<ProductPropertyOptionTypes.editProductPropertyOptionResult> {
-  const { id } = payload
+export async function edit({ payload, user }: { payload: EditProductPropertyOptionPayload, user?: AuthUser }): Promise<EditProductPropertyOptionResponse> {
+  const before = await ProductPropertyOptionRepo.findById(payload.id)
+  const productPropertyOption = await ProductPropertyOptionRepo.updateById(payload.id, payload)
 
-  const productPropertyOption = await ProductPropertyOptionModel.findOneAndUpdate({ _id: id }, payload)
-
-  if (!productPropertyOption) {
+  if (productPropertyOption === null)
     throw new HttpError(400, 'Product property option not edited', 'PRODUCT_PROPERTY_OPTION_NOT_EDITED')
-  }
 
-  return { status: 'success', code: 'PRODUCT_PROPERTY_OPTION_EDITED', message: 'Product property option edited', productPropertyOption }
+  await AuditLogsService.record({
+    resourceType: 'product-property-option',
+    resourceId: productPropertyOption._id.toString(),
+    action: 'edit',
+    before,
+    after: productPropertyOption,
+    createdBy: user?.id,
+  })
+
+  return {
+    status: 'success',
+    code: 'PRODUCT_PROPERTY_OPTION_EDITED',
+    message: 'Product property option edited',
+    data: mapProductPropertyOptionToDTO(productPropertyOption),
+  }
 }
 
-export async function remove(payload: ProductPropertyOptionTypes.removeProductPropertyOptionsParams): Promise<ProductPropertyOptionTypes.removeProductPropertyOptionsResult> {
-  const { ids } = payload
+export async function remove({ payload, user }: { payload: RemoveProductPropertyOptionsPayload, user?: AuthUser }): Promise<RemoveProductPropertyOptionsResponse> {
+  for (const id of payload.ids) {
+    const productPropertyOption = await ProductPropertyOptionRepo.removeById(id)
 
-  const productPropertyOptions = await ProductPropertyOptionModel.updateMany(
-    { _id: { $in: ids } },
-    { $set: { removed: true } },
-  )
+    if (productPropertyOption === null)
+      throw new HttpError(400, 'Product property option not removed', 'PRODUCT_PROPERTY_OPTION_NOT_REMOVED')
 
-  await ProductPropertyModel.updateMany(
-    { options: { $in: ids } },
-    { $pull: { options: { $in: ids } } },
-  )
+    await ProductPropertyRepo.updateOptions(productPropertyOption.productPropertyId, { $pull: { optionIds: id } })
 
-  if (!productPropertyOptions) {
-    throw new HttpError(400, 'Product property options not removed', 'PRODUCT_PROPERTY_OPTIONS_NOT_REMOVED')
+    await AuditLogsService.record({
+      resourceType: 'product-property-option',
+      resourceId: id,
+      action: 'remove',
+      before: productPropertyOption,
+      after: null,
+      createdBy: user?.id,
+    })
   }
 
-  return { status: 'success', code: 'PRODUCT_PROPERTY_OPTIONS_REMOVED', message: 'Product property options removed' }
+  return {
+    status: 'success',
+    code: 'PRODUCT_PROPERTY_OPTIONS_REMOVED',
+    message: 'Product property options removed',
+  }
 }

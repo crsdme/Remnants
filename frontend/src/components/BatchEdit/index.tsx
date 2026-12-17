@@ -1,13 +1,13 @@
-import type { ColumnDef } from '@tanstack/react-table'
+import type { LanguageDTO } from '@remnant/shared'
 
+import type { ColumnDef } from '@tanstack/react-table'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Check, Filter, MousePointerClick, Pencil, Plus, X, XCircle } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { z } from 'zod'
 
-import { AsyncSelect } from '@/components'
+import { z } from 'zod'
 import {
   Button,
   Form,
@@ -27,19 +27,20 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui'
+import { AsyncSelectNew } from '../AsyncSelectNew'
 
 interface BatchEditItem {
   id: string
   column: string
-  value: string | number | boolean | Record<string, string> | { value: string, label: string }
+  value: string | number | boolean | Record<string, string> | { value: string, label: string } | string[]
 }
 
 interface BatchEditProps {
   isLoading?: boolean
   buttonLabel?: string
   columns: ColumnDef<any>[]
-  languages: Language[]
-  onSubmit: (data) => void
+  languages: LanguageDTO[]
+  onSubmit: (data: FormItemType[]) => void
   onToggle: (status: 'filter' | 'select') => void
 }
 
@@ -52,6 +53,7 @@ const batchEditItemSchema = z.object({
     z.boolean(),
     z.record(z.string()),
     z.object({ value: z.string(), label: z.string() }),
+    z.array(z.string()),
   ]),
 })
 
@@ -67,6 +69,7 @@ interface ColumnMeta {
   batchEdit: boolean
   batchEditType: 'textMultiLanguage' | 'number' | 'boolean' | 'text' | 'asyncValue'
   loadOptions?: (query?: { query?: string, selectedValue?: string[] }) => Promise<Array<{ value: string, label: string }>>
+  multiBatchEdit?: boolean
 }
 
 export function BatchEdit({
@@ -100,6 +103,7 @@ export function BatchEdit({
         type: (column.meta as ColumnMeta)?.batchEditType,
         loadOptions: (column.meta as ColumnMeta)?.loadOptions,
         disabled: isDisabled,
+        multiBatchEdit: (column.meta as ColumnMeta)?.multiBatchEdit || false,
       }
     })
 
@@ -121,9 +125,9 @@ export function BatchEdit({
     )
   }
 
-  const handleAccept = (values) => {
+  const handleAccept = (values: FormValues) => {
     const validItems = values.items.filter(
-      item =>
+      (item: any) =>
         item.id !== undefined && item.column !== '' && item.value !== '',
     )
 
@@ -197,19 +201,22 @@ export function BatchEdit({
         )
       case 'asyncValue':
         return (
-          <AsyncSelect
-            fetcher={column.loadOptions}
+          <AsyncSelectNew
+            loadOptions={column.loadOptions ?? (async () => Promise.resolve([]))}
+            renderOption={e => e.label}
+            getDisplayValue={e => e.label}
+            getOptionValue={e => e.value}
+            disabled={isLoading}
             value={item.value as string[]}
             onChange={(value) => {
               const currentItems = form.getValues('items')
               currentItems[index].value = value as string
               form.setValue('items', currentItems)
             }}
-            getOptionValue={option => option.value}
-            getDisplayValue={option => option.label}
-            renderOption={option => option.label}
+            multi={column.multiBatchEdit}
             placeholder={t('component.batchEdit.selectValue')}
-            width="100%"
+            searchable
+            clearable
           />
         )
       case 'textMultiLanguage':
@@ -249,7 +256,10 @@ export function BatchEdit({
       </PopoverTrigger>
       <PopoverContent className="w-xl" align="start">
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleAccept)} className="space-y-4">
+          <form
+            onSubmit={(e) => { void form.handleSubmit(handleAccept)(e) }}
+            className="space-y-4"
+          >
             <div className="space-y-2">
               <h4 className="font-medium leading-none">{t('component.batchEdit.title')}</h4>
               <p className="text-sm text-muted-foreground">
@@ -264,7 +274,7 @@ export function BatchEdit({
                     control={form.control}
                     name={`items.${index}.column`}
                     render={({ field }) => (
-                      <FormItem>
+                      <FormItem className="pb-0">
                         <Select
                           value={field.value}
                           onValueChange={(v) => {
@@ -282,7 +292,7 @@ export function BatchEdit({
                             {editableColumns.map(column => (
                               <SelectItem
                                 key={column.id}
-                                value={column.id}
+                                value={column.id ?? ''}
                                 disabled={column.disabled}
                               >
                                 {column.label}

@@ -2,6 +2,9 @@
   "title.page.login": "Вход в Remnant",
   "description.page.login": "Вход в Remnant",
 
+  "title.page.audit-logs": "Логи изменений - Remnant",
+  "description.page.audit-logs": "Управление логи изменений в Remnant",
+
   "title.page.currencies": "Валюты - Remnant",
   "description.page.currencies": "Управление валютами в Remnant",
 
@@ -10,6 +13,9 @@
 
   "title.page.users": "Пользователи - Remnant",
   "description.page.users": "Управление пользователями в Remnant",
+
+  "title.page.profile": "Профиль - Remnant",
+  "description.page.profile": "Профиль сотрудника, смены и зарплата",
 
   "title.page.languages": "Языки - Remnant",
   "description.page.languages": "Управление языками в Remnant",
@@ -29,17 +35,32 @@
   "title.page.products": "Товары - Remnant",
   "description.page.products": "Управление товарами в Remnant",
 
+  "title.page.productsImport": "Импорт товаров - Remnant",
+  "description.page.productsImport": "Превью и импорт товаров в Remnant",
+
   "title.page.product-properties": "Свойства товаров - Remnant",
   "description.page.product-properties": "Управление свойствами товаров в Remnant",
 
   "title.page.product-properties-groups": "Группы свойств товаров - Remnant",
   "description.page.product-properties-groups": "Управление группами свойств товаров в Remnant",
 
+  "title.page.stores": "Магазины - Remnant",
+  "description.page.stores": "Управление магазинами в Remnant",
+
+  "title.page.storeTeamCalendar": "Календарь команды магазина - Remnant",
+  "description.page.storeTeamCalendar": "Календарь смен команды по магазину в Remnant",
+
   "title.page.warehouses": "Склады - Remnant",
   "description.page.warehouses": "Управление складами в Remnant",
 
   "title.page.barcodes": "Штрих-коды - Remnant",
   "description.page.barcodes": "Управление штрих-кодами в Remnant",
+
+  "title.page.barcode-create": "Создание штрих-кода - Remnant",
+  "description.page.barcode-create": "Создание нового штрих-кода в Remnant",
+
+  "title.page.barcode-edit": "Редактирование штрих-кода - Remnant",
+  "description.page.barcode-edit": "Редактирование существующего штрих-кода в Remnant",
 
   "title.page.money-transactions": "Денежные транзакции - Remnant",
   "description.page.money-transactions": "Управление денежными транзакциями в Remnant",
@@ -52,9 +73,16 @@
 
   "title.page.warehouse-transactions": "Транзакции складов - Remnant",
   "description.page.warehouse-transactions": "Управление транзакциями складов в Remnant",
+  "title.page.warehouse-transaction-receive": "Приёмка транзакции склада - Remnant",
+  "description.page.warehouse-transaction-receive": "Приёмка транзакции склада в Remnant",
+  "title.page.warehouse-transaction-view": "Просмотр транзакции склада - Remnant",
+  "description.page.warehouse-transaction-view": "Просмотр транзакции склада в Remnant",
 
   "title.page.order-statuses": "Статусы заказов - Remnant",
   "description.page.order-statuses": "Управление статусами заказов в Remnant",
+
+  "title.page.product-stock-statuses": "Статусы остатков - Remnant",
+  "description.page.product-stock-statuses": "Управление статусами остатков товаров в Remnant",
 
   "title.page.order-sources": "Источники заказов - Remnant",
   "description.page.order-sources": "Управление источниками заказов в Remnant",
@@ -84,5 +112,50 @@
   "description.page.expense-categories": "Управление категориями расходов в Remnant",
 
   "title.page.expenses": "Расходы - Remnant",
-  "description.page.expenses": "Управление расходами в Remnant"
+  "description.page.expenses": "Управление расходами в Remnant",
+
+  "title.page.inventories": "Инвентаризация - Remnant",
+  "description.page.inventories": "Управление инвентаризацией в Remnant",
+
+  "title.page.create-inventory": "Создание инвентаризации - Remnant",
+  "description.page.create-inventory": "Создание инвентаризации в Remnant",
+
+  "title.page.edit-inventory": "Редактирование инвентаризации - Remnant",
+  "description.page.edit-inventory": "Редактирование инвентаризации в Remnant",
+
+  "title.page.view-inventory": "Просмотр инвентаризации - Remnant",
+  "description.page.view-inventory": "Просмотр инвентаризации в Remnant",
+
+  "title.page.order-statistic": "Статистика заказов - Remnant",
+  "description.page.order-statistic": "Статистика заказов в Remnant",
+
+  "title.page.balances": "Балансы - Remnant",
+  "description.page.balances": "Управление балансами в Remnant",
+
+  "title.page.suppliers": "Поставщики - Remnant",
+  "description.page.suppliers": "Управление поставщиками в Remnant",
+
+  "title.page.procurements": "Закупки - Remnant",
+  "description.page.procurements": "Управление закупками в Remnant",
+
+  "title.page.procurement.pay": "Оплатить закупку - Remnant",
+  "description.page.procurement.pay": "Оплатить закупку в Remnant",
+
+  "title.page.sites": "Сайты - Remnant",
+  "description.page.sites": "Управление сайтами в Remnant",
+  "title.page.sites.sync": "Синхронизация сайта - Remnant",
+  "description.page.sites.sync": "Связи товаров, категорий, атрибутов и языков с сайтом",
+
+  "title.page.procurement.create": "Создать закупку - Remnant",
+  "description.page.procurement.create": "Создать закупку в Remnant",
+  "title.page.procurement.accept": "Принять закупку - Remnant",
+  "description.page.procurement.accept": "Принять закупку в Remnant",
+  "title.page.procurement.view": "Просмотр закупки - Remnant",
+  "description.page.procurement.view": "Просмотр закупки в Remnant",
+  "title.page.procurement.edit": "Редактирование закупки - Remnant",
+  "description.page.procurement.edit": "Редактирование черновика закупки в Remnant",
+  "title.page.supplier.view": "Поставщик - Remnant",
+  "description.page.supplier.view": "Долг и оплаты поставщика в Remnant",
+  "title.page.client.view": "Клиент - Remnant",
+  "description.page.client.view": "Долг и оплаты клиента в Remnant"
 }

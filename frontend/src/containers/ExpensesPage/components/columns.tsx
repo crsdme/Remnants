@@ -1,28 +1,45 @@
+import type { ExpensePopulatedDTO } from '@remnant/shared'
+import type { Column } from '@tanstack/react-table'
+import { createColumnHelper } from '@tanstack/react-table'
 import {
   ArrowDown,
   ArrowUp,
   ChevronsUpDown,
   Copy,
+  FileText,
   Pencil,
   Trash,
 } from 'lucide-react'
 import { useMemo } from 'react'
-import { useTranslation } from 'react-i18next'
 
+import { useCashregisterAccountOptions, useCashregisterOptions } from '@/api/hooks'
 import { TableActionDropdown } from '@/components'
 import { Badge, Button, Checkbox } from '@/components/ui'
-import { useExpenseContext } from '@/contexts'
 import { formatDate } from '@/utils/helpers'
+import { useAccountIdsWithCapability, useEntityIdsWithCapability, useLocale } from '@/utils/hooks'
+import { useExpenseContext } from '../context'
 
 const sortIcons = { asc: ArrowUp, desc: ArrowDown }
+const columnHelper = createColumnHelper<ExpensePopulatedDTO>()
+
+function isImageFile(type: string, name: string) {
+  if (type.startsWith('image/'))
+    return true
+  return /\.(?:png|jpe?g|webp|gif)$/i.test(name)
+}
 
 export function useColumns() {
-  const { t, i18n } = useTranslation()
+  const { t, language } = useLocale()
   const { isLoading, openModal, removeExpense } = useExpenseContext()
+  const loadCashregisters = useCashregisterOptions()
+  const loadCashregisterAccounts = useCashregisterAccountOptions()
+  const expenseCashregisterIds = useEntityIdsWithCapability('cashregisters', 'viewExpenses')
+  const expenseAccountIds = useAccountIdsWithCapability('viewExpenses')
 
   const columns = useMemo(() => {
-    function sortHeader(column, label) {
-      const Icon = sortIcons[column.getIsSorted() || undefined] || ChevronsUpDown
+    function sortHeader(column: Column<ExpensePopulatedDTO>, label: string) {
+      const sorted = column.getIsSorted()
+      const Icon = sorted ? sortIcons[sorted] : ChevronsUpDown
 
       return (
         <Button
@@ -38,7 +55,7 @@ export function useColumns() {
     }
 
     function selectColumn() {
-      return ({
+      return columnHelper.display({
         id: 'select',
         size: 35,
         meta: { title: t('component.columnMenu.columns.select') },
@@ -70,7 +87,7 @@ export function useColumns() {
     }
 
     function actionColumn() {
-      return ({
+      return columnHelper.display({
         id: 'action',
         size: 85,
         meta: {
@@ -82,8 +99,8 @@ export function useColumns() {
 
           const actions = [
             {
-              permission: 'expense.copy',
-              onClick: () => navigator.clipboard.writeText(item.id),
+              permission: 'other.admin',
+              onClick: async () => navigator.clipboard.writeText(item.id),
               label: t('table.copy'),
               icon: <Copy className="h-4 w-4" />,
             },
@@ -94,11 +111,12 @@ export function useColumns() {
               icon: <Pencil className="h-4 w-4" />,
             },
             {
-              permission: 'expense.delete',
+              permission: 'expense.remove',
               onClick: () => removeExpense({ ids: [item.id] }),
               label: t('table.delete'),
               icon: <Trash className="h-4 w-4" />,
               isDestructive: true,
+              isConfirm: true,
             },
           ]
 
@@ -109,9 +127,22 @@ export function useColumns() {
 
     return [
       selectColumn(),
-      {
+      columnHelper.accessor('seq', {
+        id: 'seq',
+        size: 150,
+        meta: {
+          title: t('table.seq'),
+          batchEdit: true,
+          batchEditType: 'number',
+          filterable: true,
+          filterType: 'number',
+          sortable: true,
+          defaultVisible: true,
+        },
+        header: ({ column }) => sortHeader(column, t('table.seq')),
+      }),
+      columnHelper.accessor('amount', {
         id: 'amount',
-        accessorKey: 'amount',
         meta: {
           title: t('page.expenses.table.amount'),
           batchEdit: true,
@@ -119,45 +150,65 @@ export function useColumns() {
           filterable: true,
           filterType: 'number',
           sortable: true,
+          defaultVisible: true,
         },
         header: () => t('page.expenses.table.amount'),
         cell: ({ row }) => {
           const amount = row.original.amount
-          const currency = row.original.currency.symbols[i18n.language]
-          return <Badge variant="outline">{`${amount} ${currency}`}</Badge>
+          const currency = row.original.currency.symbols[language]
+          return <Badge variant="destructive">{`-${amount} ${currency}`}</Badge>
         },
-      },
-      {
+      }),
+      columnHelper.accessor('cashregister', {
         id: 'cashregister',
-        accessorKey: 'cashregister',
         meta: {
           title: t('page.expenses.table.cashregister'),
           batchEdit: true,
           batchEditType: 'number',
           filterable: true,
-          filterType: 'number',
+          filterType: 'asyncValue',
+          loadOptions: async (query?: { query?: string, selectedValue?: string[] }) => {
+            const items = await loadCashregisters(query)
+            const allowed = expenseCashregisterIds == null ? null : new Set(expenseCashregisterIds)
+            return items
+              .filter(item => allowed == null || allowed.has(item.id))
+              .map(item => ({
+                value: item.id,
+                label: item.names?.[language] ?? '',
+              }))
+          },
           sortable: true,
+          defaultVisible: true,
         },
         header: () => t('page.expenses.table.cashregister'),
-        cell: ({ row }) => <Badge variant="outline">{`${row.original.cashregister.names[i18n.language]}`}</Badge>,
-      },
-      {
+        cell: ({ row }) => <Badge variant="outline">{`${row.original.cashregister.names[language]}`}</Badge>,
+      }),
+      columnHelper.accessor('cashregisterAccount', {
         id: 'cashregisterAccount',
-        accessorKey: 'cashregisterAccount',
         meta: {
           title: t('page.expenses.table.cashregisterAccount'),
           batchEdit: true,
           batchEditType: 'number',
           filterable: true,
-          filterType: 'number',
+          filterType: 'asyncValue',
+          loadOptions: async (query?: { query?: string, selectedValue?: string[] }) => {
+            const items = await loadCashregisterAccounts(query)
+            const allowed = expenseAccountIds == null ? null : new Set(expenseAccountIds)
+            return items
+              .filter(item => allowed == null || allowed.has(item.id))
+              .map(item => ({
+                value: item.id,
+                label: item.names?.[language] ?? '',
+              }))
+          },
           sortable: true,
+          defaultVisible: true,
         },
         header: () => t('page.expenses.table.cashregisterAccount'),
-        cell: ({ row }) => <Badge variant="outline">{`${row.original.cashregisterAccount.names[i18n.language]}`}</Badge>,
-      },
-      {
+        cell: ({ row }) => <Badge variant="outline">{`${row.original.cashregisterAccount.names[language]}`}</Badge>,
+      }),
+      columnHelper.accessor('categories', {
         id: 'categories',
-        accessorKey: 'categories',
         meta: {
           title: t('page.expenses.table.categories'),
           batchEdit: true,
@@ -165,17 +216,17 @@ export function useColumns() {
           filterable: true,
           filterType: 'number',
           sortable: true,
+          defaultVisible: true,
         },
         header: () => t('page.expenses.table.categories'),
         cell: ({ row }) => (
           <div className="flex flex-wrap gap-2">
-            {row.original.categories.map(category => <Badge variant="outline" key={category.id}>{`${category.names[i18n.language]}`}</Badge>)}
+            {row.original.categories.map(category => <Badge variant="outline" key={category.id}>{`${category.names[language]}`}</Badge>)}
           </div>
         ),
-      },
-      {
+      }),
+      columnHelper.accessor('type', {
         id: 'type',
-        accessorKey: 'type',
         meta: {
           title: t('page.expenses.table.type'),
           batchEdit: true,
@@ -183,15 +234,63 @@ export function useColumns() {
           filterable: true,
           filterType: 'number',
           sortable: true,
+          defaultVisible: true,
         },
         header: () => t('page.expenses.table.type'),
         cell: ({ row }) => <Badge variant="outline">{t(`page.expenses.table.type.${row.original.type}`)}</Badge>,
-      },
-      {
+      }),
+      columnHelper.accessor('files', {
+        id: 'files',
+        size: 120,
+        meta: {
+          title: t('page.expenses.table.files'),
+          defaultVisible: true,
+        },
+        header: () => t('page.expenses.table.files'),
+        cell: ({ row }) => {
+          const files = row.original.files ?? []
+          if (files.length === 0)
+            return <span className="text-muted-foreground">—</span>
+
+          return (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {files.map((file) => {
+                const showImage = isImageFile(file.type, file.name)
+                return (
+                  <a
+                    key={file.id}
+                    href={file.path}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={file.name}
+                    className="block shrink-0 overflow-hidden rounded border hover:opacity-80"
+                  >
+                    {showImage
+                      ? (
+                          <img
+                            src={file.path}
+                            alt={file.name}
+                            className="size-9 object-cover"
+                          />
+                        )
+                      : (
+                          <div className="flex size-9 items-center justify-center bg-muted/50 text-muted-foreground">
+                            <FileText className="size-4" />
+                          </div>
+                        )}
+                  </a>
+                )
+              })}
+            </div>
+          )
+        },
+        enableSorting: false,
+      }),
+      columnHelper.accessor('comment', {
         id: 'comment',
-        accessorKey: 'comment',
         meta: {
           title: t('page.expenses.table.comment'),
+          defaultVisible: true,
           batchEdit: true,
           batchEditType: 'number',
           filterable: true,
@@ -199,11 +298,9 @@ export function useColumns() {
           sortable: true,
         },
         header: () => t('page.expenses.table.comment'),
-        accessorFn: row => row.comment,
-      },
-      {
+      }),
+      columnHelper.accessor('createdAt', {
         id: 'createdAt',
-        accessorKey: 'createdAt',
         meta: {
           title: t('table.createdAt'),
           filterable: true,
@@ -211,11 +308,10 @@ export function useColumns() {
           sortable: true,
         },
         header: ({ column }) => sortHeader(column, t('table.createdAt')),
-        cell: ({ row }) => formatDate(row.getValue('createdAt'), 'MMMM dd, yyyy', i18n.language),
-      },
-      {
+        cell: ({ row }) => formatDate(row.getValue('createdAt'), 'dd.MM.yyyy HH:mm', language),
+      }),
+      columnHelper.accessor('updatedAt', {
         id: 'updatedAt',
-        accessorKey: 'updatedAt',
         meta: {
           title: t('table.updatedAt'),
           filterable: true,
@@ -223,10 +319,10 @@ export function useColumns() {
           sortable: true,
         },
         header: ({ column }) => sortHeader(column, t('table.updatedAt')),
-        cell: ({ row }) => formatDate(row.getValue('updatedAt'), 'MMMM dd, yyyy', i18n.language),
-      },
+        cell: ({ row }) => formatDate(row.getValue('updatedAt'), 'dd.MM.yyyy HH:mm', language),
+      }),
       actionColumn(),
     ]
-  }, [i18n.language])
+  }, [expenseAccountIds, expenseCashregisterIds, language, isLoading, loadCashregisterAccounts, loadCashregisters, openModal, removeExpense, t])
   return columns
 }

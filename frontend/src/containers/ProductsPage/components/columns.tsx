@@ -1,43 +1,59 @@
+import type { ProductPopulatedDTO } from '@remnant/shared'
+import type { Column } from '@tanstack/react-table'
+import { useQueryClient } from '@tanstack/react-query'
+import { createColumnHelper } from '@tanstack/react-table'
 import {
   ArrowDown,
   ArrowUp,
-  ChevronDown,
-  ChevronRight,
   ChevronsUpDown,
   Copy,
-  CopyPlus,
+  History,
+  Layers,
+  PackageIcon,
   Pencil,
   Trash,
 } from 'lucide-react'
-import { useMemo } from 'react'
-import { useTranslation } from 'react-i18next'
 
+import { useMemo } from 'react'
+import { Link } from 'react-router-dom'
+import { useCategoryOptions, useCurrencyOptions } from '@/api/hooks'
 import { useProductPropertyQuery } from '@/api/hooks/product-property/useProductPropertyQuery'
+import { getProductPropertyGroups, getUnits } from '@/api/requests'
 import { ImageGallery, TableActionDropdown } from '@/components'
 import { Badge, Button, Checkbox } from '@/components/ui'
-import { useAuthContext, useProductContext } from '@/contexts'
+import { useAuthContext } from '@/contexts'
+import { backendUrl } from '@/utils/constants'
 import { formatDate } from '@/utils/helpers'
 import { hasPermission } from '@/utils/helpers/permission'
+import { useEntityCapability, useLocale } from '@/utils/hooks'
+import { useProductContext } from '../context'
 
 const sortIcons = { asc: ArrowUp, desc: ArrowDown }
 
-export function useColumns() {
-  const { t, i18n } = useTranslation()
-  const { isLoading, selectedWarehouse, openModal, duplicateProducts, removeProduct } = useProductContext()
-  const { permissions } = useAuthContext()
+const columnHelper = createColumnHelper<ProductPopulatedDTO>()
 
-  const { data: { productProperties = [] } = {} } = useProductPropertyQuery(
-    { filters: { active: [true], language: i18n.language, showInTable: true }, pagination: { full: true } },
-    { options: {
-      select: response => ({
-        productProperties: response.data.productProperties,
-      }),
-    } },
+export function useColumns({ filters }: { filters: { selectedWarehouse?: string } }) {
+  const { t, language } = useLocale()
+  const queryClient = useQueryClient()
+  const {
+    isLoading,
+    openModal,
+    openLogsModal,
+    removeProduct,
+  } = useProductContext()
+  const { permissions } = useAuthContext()
+  const canViewStock = useEntityCapability('warehouses', filters.selectedWarehouse, 'viewStock')
+  const loadCurrencies = useCurrencyOptions()
+  const loadCategories = useCategoryOptions()
+
+  const { productProperties } = useProductPropertyQuery(
+    { filters: { active: [true], language, showInTable: true }, pagination: { full: true } },
   )
 
   const columns = useMemo(() => {
-    function sortHeader(column, label) {
-      const Icon = sortIcons[column.getIsSorted() || undefined] || ChevronsUpDown
+    function sortHeader(column: Column<ProductPopulatedDTO, unknown>, label: string) {
+      const sorted = column.getIsSorted()
+      const Icon = sorted ? sortIcons[sorted] : ChevronsUpDown
 
       return (
         <Button
@@ -54,7 +70,7 @@ export function useColumns() {
     }
 
     function selectColumn() {
-      return ({
+      return columnHelper.display({
         id: 'select',
         size: 35,
         meta: { title: t('component.columnMenu.columns.select') },
@@ -85,35 +101,8 @@ export function useColumns() {
       })
     }
 
-    function expanderColumn() {
-      return ({
-        id: 'expander',
-        header: '',
-        cell: ({ row }) => {
-          if (row.getCanExpand()) {
-            return (
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={row.getToggleExpandedHandler()}
-                style={{ width: 24, height: 24, padding: 0 }}
-              >
-                {row.getIsExpanded()
-                  ? <ChevronDown size={16} />
-                  : <ChevronRight size={16} />}
-              </Button>
-            )
-          }
-          return null
-        },
-        size: 24,
-        enableSorting: false,
-        enableHiding: false,
-      })
-    }
-
     function actionColumn() {
-      return ({
+      return columnHelper.display({
         id: 'action',
         size: 85,
         meta: {
@@ -125,29 +114,42 @@ export function useColumns() {
 
           const actions = [
             {
-              permission: 'product.copy',
-              onClick: () => navigator.clipboard.writeText(item.id),
-              label: t('table.copy'),
-              icon: <Copy className="h-4 w-4" />,
-            },
-            {
               permission: 'product.edit',
-              onClick: () => openModal(item),
+              onClick: () => openModal(item as any),
               label: t('table.edit'),
               icon: <Pencil className="h-4 w-4" />,
             },
             {
-              permission: 'product.duplicate',
-              onClick: () => duplicateProducts({ ids: [item.id] }),
-              label: t('table.duplicate'),
-              icon: <CopyPlus className="h-4 w-4" />,
+              permission: 'other.admin',
+              onClick: async () => navigator.clipboard.writeText(item.id),
+              label: t('table.copy'),
+              icon: <Copy className="h-4 w-4" />,
             },
             {
-              permission: 'product.delete',
+              permission: 'product.quantityLogs',
+              onClick: () => openLogsModal('quantity', item.id),
+              label: t('table.quantityLogs'),
+              icon: <PackageIcon className="h-4 w-4" />,
+            },
+            {
+              permission: 'product.lots',
+              onClick: () => openLogsModal('lots', item.id),
+              label: t('table.stockLots'),
+              icon: <Layers className="h-4 w-4" />,
+            },
+            {
+              permission: 'product.auditLogs',
+              onClick: () => openLogsModal('audit', item.id),
+              label: t('table.auditLogs'),
+              icon: <History className="h-4 w-4" />,
+            },
+            {
+              permission: 'product.remove',
               onClick: () => removeProduct({ ids: [item.id] }),
               label: t('table.delete'),
               icon: <Trash className="h-4 w-4" />,
               isDestructive: true,
+              isConfirm: true,
             },
           ]
 
@@ -156,87 +158,97 @@ export function useColumns() {
       })
     }
 
-    function productPropertyColumn() {
-      return productProperties.map(property => ({
-        id: property.id,
-        size: 150,
-        meta: {
-          title: property.names[i18n.language],
-          batchEdit: true,
-          batchEditType: 'textMultiLanguage',
-          filterable: true,
-          filterType: 'text',
-          sortable: true,
-        },
-        header: ({ column }) => sortHeader(column, property.names[i18n.language]),
-        cell: ({ row }) => {
-          const productProperty = row.original.productProperties.find(p => p.id === property.id)
+    function productPropertyColumns() {
+      return productProperties.map(property =>
+        columnHelper.display({
+          id: `productProperties.${property.id}`,
+          size: 150,
+          meta: {
+            title: property.names[language],
+            filterable: false,
+            filterType: 'text',
+            sortable: true,
+          },
+          header: ({ column }) => sortHeader(column, property.names[language] ?? ''),
+          cell: ({ row }) => {
+            const productProperty = row.original.productProperties.find(p => p.id === property.id)
 
-          if (!productProperty)
-            return null
+            if (!productProperty)
+              return null
 
-          switch (productProperty.data.type) {
-            case 'text':
-              return productProperty.value
-            case 'number':
-              return productProperty.value
-            case 'boolean':
-              return <Badge variant={productProperty.value ? 'success' : 'destructive'}>{t(`table.yesno.${productProperty.value}`)}</Badge>
-            case 'select':
-              return (
-                <div className="flex flex-wrap gap-2">
-                  {productProperty.optionData.map(option =>
-                    <Badge key={option.id}>{option.names[i18n.language]}</Badge>)}
-                </div>
-              )
-            case 'multiSelect':
-              return (
-                <div className="flex flex-wrap gap-2">
-                  {productProperty.optionData.map(option =>
-                    <Badge key={option.id}>{option.names[i18n.language]}</Badge>)}
-                </div>
-              )
-            case 'color':
-              return (
-                <div className="flex flex-wrap gap-2">
-                  {productProperty.optionData.map(option => (
-                    <Badge key={option.id}>
-                      <div className="w-2 h-2 rounded-full border-gray-200" style={{ backgroundColor: option.color }} />
-                      {option.names[i18n.language]}
-                    </Badge>
-                  ))}
-                </div>
-              )
-          }
-        },
-      }))
+            switch (productProperty.data.type) {
+              case 'text':
+              case 'number':
+                return `${String(productProperty.value)} ${productProperty?.data?.symbols?.[language] || ''}`
+              case 'boolean':
+                return <Badge variant={productProperty.value ? 'success' : 'destructive'}>{t(`table.yesno.${String(productProperty.value)}`)}</Badge>
+              case 'select':
+              case 'multiSelect':
+                return (
+                  <div className="flex flex-wrap gap-2">
+                    {productProperty.options.map(option =>
+                      <Badge key={option.id}>{option.names[language]}</Badge>)}
+                  </div>
+                )
+              case 'color':
+                return (
+                  <div className="flex flex-wrap gap-2">
+                    {productProperty.options.map(option => (
+                      <Badge key={option.id}>
+                        <div className="w-2 h-2 rounded-full border-gray-200" style={{ backgroundColor: option.color }} />
+                        {option.names[language]}
+                      </Badge>
+                    ))}
+                  </div>
+                )
+              default:
+                return null
+            }
+          },
+        }),
+      )
     }
 
     function permissionColumns() {
       if (!hasPermission(permissions, 'product.purchasePrice'))
         return []
       return [
-        {
+        columnHelper.accessor(row => `${row.purchasePrice} ${row.purchaseCurrency?.symbols[language] ?? ''}`, {
           id: 'purchasePrice',
           size: 150,
           meta: {
             title: t('page.products.table.purchasePrice'),
-            batchEdit: true,
-            batchEditType: 'number',
             filterable: true,
             filterType: 'number',
             sortable: true,
           },
           header: ({ column }) => sortHeader(column, t('page.products.table.purchasePrice')),
-          accessorFn: row => `${row.purchasePrice} ${row.purchaseCurrency.symbols[i18n.language]}`,
-        },
+        }),
+        columnHelper.accessor(row => row.purchaseCurrency?.symbols[language] ?? '', {
+          id: 'purchaseCurrency',
+          size: 150,
+          meta: {
+            title: t('page.products.table.purchaseCurrency'),
+            filterable: true,
+            filterType: 'asyncValue',
+            multiFilterable: true,
+            loadOptions: async (query?: { query?: string, selectedValue?: string[] }) => {
+              const items = await loadCurrencies(query)
+              return items.map(item => ({
+                value: item.id,
+                label: item.symbols?.[language] ?? item.names?.[language] ?? '',
+              }))
+            },
+            sortable: true,
+          },
+          header: ({ column }) => sortHeader(column, t('page.products.table.purchaseCurrency')),
+        }),
       ]
     }
 
     return [
       selectColumn(),
-      expanderColumn(),
-      {
+      columnHelper.accessor('seq', {
         id: 'seq',
         meta: {
           title: t('page.products.table.seq'),
@@ -244,10 +256,9 @@ export function useColumns() {
           filterType: 'number',
           sortable: true,
         },
-        // header: ({ column }) => sortHeader(column, t('page.products.table.seq')),
-        cell: ({ row }) => row.original.seq,
-      },
-      {
+        header: ({ column }) => sortHeader(column, t('page.products.table.seq')),
+      }),
+      columnHelper.display({
         id: 'images',
         size: 100,
         meta: {
@@ -256,109 +267,202 @@ export function useColumns() {
         },
         cell: ({ row }) => {
           const images = row.original.images.map((image, index) => ({
-            id: index,
+            id: String(index),
             src: image.path,
-            alt: image.originalname,
+            alt: image.name,
           }))
           return (<ImageGallery images={images} />)
         },
-      },
-      {
+      }),
+      columnHelper.accessor(row => row.names?.[language] || row.names?.en, {
         id: 'names',
         size: 150,
         meta: {
           title: t('page.products.table.names'),
-          batchEdit: true,
-          batchEditType: 'textMultiLanguage',
           filterable: true,
           filterType: 'text',
           sortable: true,
           defaultVisible: true,
         },
         header: ({ column }) => sortHeader(column, t('page.products.table.names')),
-        accessorFn: row => row.names?.[i18n.language] || row.names?.en,
-      },
-      {
+      }),
+      columnHelper.accessor(row => `${row.price} ${row.currency.symbols[language] ?? ''}`, {
         id: 'price',
         size: 150,
         meta: {
           title: t('page.products.table.price'),
-          batchEdit: true,
-          batchEditType: 'number',
           filterable: true,
           filterType: 'number',
           sortable: true,
           defaultVisible: true,
         },
         header: ({ column }) => sortHeader(column, t('page.products.table.price')),
-        accessorFn: row => `${row.price} ${row.currency.symbols[i18n.language]}`,
-      },
+      }),
+      columnHelper.accessor(row => row.currency.symbols[language] ?? '', {
+        id: 'currency',
+        size: 150,
+        meta: {
+          title: t('page.products.table.currency'),
+          filterable: true,
+          filterType: 'asyncValue',
+          multiFilterable: true,
+          loadOptions: async (query?: { query?: string, selectedValue?: string[] }) => {
+            const items = await loadCurrencies(query)
+            return items.map(item => ({
+              value: item.id,
+              label: item.symbols?.[language] ?? item.names?.[language] ?? '',
+            }))
+          },
+          sortable: true,
+        },
+        header: ({ column }) => sortHeader(column, t('page.products.table.currency')),
+      }),
       ...permissionColumns(),
-      {
+      columnHelper.display({
         id: 'quantity',
         size: 150,
         meta: {
           title: t('page.products.table.quantity'),
-          filterable: true,
-          filterType: 'number',
           sortable: true,
           defaultVisible: true,
         },
         header: ({ column }) => sortHeader(column, t('page.products.table.quantity')),
         cell: ({ row }) => {
-          const quantity = row.original.quantity.find(q => q.warehouse === selectedWarehouse)
-          const unit = row.original.unit.symbols[i18n.language]
+          if (!canViewStock) {
+            return <span className="text-muted-foreground">—</span>
+          }
+          const quantity = row.original.warehouseStock.find(q => q.warehouseId === filters.selectedWarehouse)
+          const unit = row.original.unit.symbols[language] ?? ''
           return quantity ? `${quantity.count} ${unit}` : `0 ${unit}`
         },
-      },
-      {
+      }),
+      columnHelper.display({
+        id: 'stockStatus',
+        size: 150,
+        meta: {
+          title: t('page.products.table.stockStatus'),
+          defaultVisible: true,
+        },
+        header: t('page.products.table.stockStatus'),
+        cell: ({ row }) => {
+          if (!canViewStock) {
+            return <span className="text-muted-foreground">—</span>
+          }
+          const stockStatus = row.original.warehouseStock.find(q => q.warehouseId === filters.selectedWarehouse)?.stockStatus
+          if (!stockStatus)
+            return <span className="text-muted-foreground">—</span>
+
+          return (
+            <Badge
+              variant="outline"
+              style={{
+                borderColor: stockStatus.color,
+                color: stockStatus.color,
+              }}
+            >
+              {stockStatus.names[language] || stockStatus.names.en}
+            </Badge>
+          )
+        },
+      }),
+      columnHelper.accessor(row => `${row.unit.names[language] ?? ''}`, {
         id: 'unit',
         size: 150,
         meta: {
           title: t('page.products.table.unit'),
           filterable: true,
-          filterType: 'text',
+          filterType: 'asyncValue',
+          multiFilterable: true,
+          loadOptions: async (query?: { query?: string, selectedValue?: string[] }) => {
+            const params = {
+              pagination: { full: true as const },
+              filters: {
+                active: [true],
+                language,
+                ...(query?.selectedValue?.length ? {} : { names: query?.query }),
+              },
+            }
+            const { data } = await queryClient.fetchQuery({
+              queryKey: ['units', 'get', params],
+              queryFn: async () => getUnits(params),
+              staleTime: 60000,
+            })
+            let items = data?.data?.items ?? []
+            if (query?.selectedValue?.length)
+              items = items.filter(item => query?.selectedValue?.includes(item.id))
+            return items.map(item => ({
+              value: item.id,
+              label: item.names?.[language] ?? '',
+            }))
+          },
           sortable: true,
         },
         header: ({ column }) => sortHeader(column, t('page.products.table.unit')),
-        accessorFn: row => `${row.unit.names[i18n.language]}`,
-      },
-      {
+      }),
+      columnHelper.display({
         id: 'categories',
         size: 150,
         meta: {
           title: t('page.products.table.categories'),
           filterable: true,
-          filterType: 'text',
+          filterType: 'asyncValue',
+          multiFilterable: true,
+          loadOptions: async (query?: { query?: string, selectedValue?: string[] }) => {
+            const items = await loadCategories(query)
+            return items.map(item => ({
+              value: item.id,
+              label: item.names?.[language] ?? '',
+            }))
+          },
           sortable: true,
           defaultVisible: true,
         },
         header: ({ column }) => sortHeader(column, t('page.products.table.categories')),
         cell: ({ row }) => (
           <div className="flex flex-wrap gap-2">
-            {row.original.categories.map(category => <Badge key={category.id}>{category.names[i18n.language]}</Badge>)}
+            {row.original.categories.map(category => <Badge key={category.id}>{category.names[language]}</Badge>)}
           </div>
         ),
-      },
-      {
-        id: 'productPropertyGroup',
+      }),
+      columnHelper.accessor(row => `${row.productPropertiesGroup.names[language] ?? ''}`, {
+        id: 'productPropertiesGroup',
         size: 150,
         meta: {
           title: t('page.products.table.productPropertyGroup'),
-          filterable: true,
-          filterType: 'text',
           sortable: true,
+          filterable: true,
+          filterType: 'asyncValue',
+          multiFilterable: true,
+          loadOptions: async (query?: { query?: string, selectedValue?: string[] }) => {
+            const params = {
+              pagination: { full: true as const },
+              filters: {
+                active: [true],
+                language,
+                ...(query?.selectedValue?.length ? {} : { names: query?.query }),
+              },
+            }
+            const { data } = await queryClient.fetchQuery({
+              queryKey: ['product-properties-groups', 'get', params],
+              queryFn: async () => getProductPropertyGroups(params),
+              staleTime: 60000,
+            })
+            let items = data?.data?.items ?? []
+            if (query?.selectedValue?.length)
+              items = items.filter(item => query?.selectedValue?.includes(item.id))
+            return items.map(item => ({
+              value: item.id,
+              label: item.names?.[language] ?? '',
+            }))
+          },
         },
         header: ({ column }) => sortHeader(column, t('page.products.table.productPropertyGroup')),
-        accessorFn: row => `${row.productPropertiesGroup.names[i18n.language]}`,
-      },
-      {
+      }),
+      columnHelper.display({
         id: 'barcodes',
         size: 150,
         meta: {
           title: t('page.products.table.barcodes'),
-          filterable: true,
-          filterType: 'text',
           sortable: true,
         },
         header: ({ column }) => sortHeader(column, t('page.products.table.barcodes')),
@@ -366,15 +470,20 @@ export function useColumns() {
           const barcodes = row.original.barcodes.map(barcode => barcode.code)
           return (
             <div className="flex flex-wrap gap-2">
-              {barcodes.map(barcode => <Badge key={barcode}>{barcode}</Badge>)}
+              {barcodes.map(barcode => (
+                <Link target="_blank" to={`${backendUrl}api/barcodes/print?codes=${barcode}&size=55x40&language=${language}`} key={barcode}>
+                  <Badge>
+                    {barcode}
+                  </Badge>
+                </Link>
+              ))}
             </div>
           )
         },
-      },
-      ...productPropertyColumn(),
-      {
+      }),
+      ...productPropertyColumns(),
+      columnHelper.accessor('createdAt', {
         id: 'createdAt',
-        accessorKey: 'createdAt',
         meta: {
           title: t('table.createdAt'),
           filterable: true,
@@ -382,11 +491,10 @@ export function useColumns() {
           sortable: true,
         },
         header: ({ column }) => sortHeader(column, t('table.createdAt')),
-        cell: ({ row }) => formatDate(row.getValue('createdAt'), 'MMMM dd, yyyy', i18n.language),
-      },
-      {
+        cell: ({ row }) => formatDate(row.getValue('createdAt'), 'dd.MM.yyyy HH:mm', language),
+      }),
+      columnHelper.accessor('updatedAt', {
         id: 'updatedAt',
-        accessorKey: 'updatedAt',
         meta: {
           title: t('table.updatedAt'),
           filterable: true,
@@ -394,10 +502,10 @@ export function useColumns() {
           sortable: true,
         },
         header: ({ column }) => sortHeader(column, t('table.updatedAt')),
-        cell: ({ row }) => formatDate(row.getValue('updatedAt'), 'MMMM dd, yyyy', i18n.language),
-      },
+        cell: ({ row }) => formatDate(row.getValue('updatedAt'), 'dd.MM.yyyy HH:mm', language),
+      }),
       actionColumn(),
     ]
-  }, [i18n.language, productProperties, selectedWarehouse])
+  }, [canViewStock, language, filters.selectedWarehouse, isLoading, openModal, openLogsModal, removeProduct, productProperties, permissions, t, loadCurrencies, loadCategories, queryClient])
   return columns
 }

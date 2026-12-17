@@ -1,33 +1,49 @@
+import type { RequestHandler } from 'express'
+import {
+  createProductPropertyOptionResponseSchema,
+  createProductPropertyOptionSchema,
+  editProductPropertyOptionResponseSchema,
+  editProductPropertyOptionSchema,
+  getProductPropertyOptionSchema,
+  getProductPropertyOptionsResponseSchema,
+  removeProductPropertyOptionSchema,
+  removeProductPropertyOptionsResponseSchema,
+} from '@remnant/shared'
 import { Router } from 'express'
-import * as ProductPropertyOptionController from '../../controllers/product-property-option.controller'
-import { validateBodyRequest, validateQueryRequest } from '../../middleware/'
-import { checkPermissions } from '../../middleware/permission.middleware'
-import { createProductPropertyOptionSchema, editProductPropertyOptionSchema, getProductPropertyOptionSchema, removeProductPropertyOptionSchema } from '../../schemas/product-property-option.schema'
+import * as ProductPropertyOptionController from '@/controllers/product-property-option.controller'
+import { checkPermissions, validateBodyRequest, validateQueryRequest, validateResponse } from '@/middleware'
 
 const router = Router()
 
 router.get(
   '/get',
   validateQueryRequest(getProductPropertyOptionSchema),
-  ProductPropertyOptionController.get,
+  validateResponse(getProductPropertyOptionsResponseSchema),
+  ProductPropertyOptionController.get as RequestHandler,
 )
+
 router.post(
   '/create',
   validateBodyRequest(createProductPropertyOptionSchema),
-  checkPermissions('product.create'),
-  ProductPropertyOptionController.create,
+  checkPermissions('productPropertyOption.create'),
+  validateResponse(createProductPropertyOptionResponseSchema),
+  ProductPropertyOptionController.create as RequestHandler,
 )
+
 router.post(
   '/edit',
   validateBodyRequest(editProductPropertyOptionSchema),
-  checkPermissions('product.edit'),
-  ProductPropertyOptionController.edit,
+  checkPermissions('productPropertyOption.edit'),
+  validateResponse(editProductPropertyOptionResponseSchema),
+  ProductPropertyOptionController.edit as RequestHandler,
 )
+
 router.post(
   '/remove',
   validateBodyRequest(removeProductPropertyOptionSchema),
-  checkPermissions('product.remove'),
-  ProductPropertyOptionController.remove,
+  checkPermissions('productPropertyOption.remove'),
+  validateResponse(removeProductPropertyOptionsResponseSchema),
+  ProductPropertyOptionController.remove as RequestHandler,
 )
 
 export default router

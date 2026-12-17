@@ -1,4 +1,49 @@
 {
+  "error.title.undefined": "Undefined error",
+  "error.description.undefined": "An undefined error occurred",
+
+  "error.title.NOVA_POSHTA_API_KEY_REQUIRED": "Nova Poshta API key is missing",
+  "error.description.NOVA_POSHTA_API_KEY_REQUIRED": "Save a real API key on the delivery service. The seed placeholder key cannot search cities or print labels",
+
+  "error.title.NOVA_POSHTA_CITY_REQUIRED": "City is required",
+  "error.description.NOVA_POSHTA_CITY_REQUIRED": "Choose a city from the Nova Poshta list, then pick a warehouse",
+
+  "error.title.NOVA_POSHTA_API_ERROR": "Nova Poshta error",
+  "error.description.NOVA_POSHTA_API_ERROR": "Nova Poshta rejected the request",
+
+  "error.title.NOVA_POSHTA_REQUEST_FAILED": "Nova Poshta is unavailable",
+  "error.description.NOVA_POSHTA_REQUEST_FAILED": "Could not reach Nova Poshta. Try again later",
+
+  "error.title.NOVA_POSHTA_SENDER_NOT_FOUND": "Nova Poshta sender not found",
+  "error.description.NOVA_POSHTA_SENDER_NOT_FOUND": "Check the API key and sender account in Settings",
+
+  "error.title.NOVA_POSHTA_RECIPIENT_FAILED": "Could not create recipient",
+  "error.description.NOVA_POSHTA_RECIPIENT_FAILED": "Check the recipient name and phone number",
+
+  "error.title.NOVA_POSHTA_SHIPMENT_FAILED": "Could not create waybill",
+  "error.description.NOVA_POSHTA_SHIPMENT_FAILED": "Nova Poshta did not return a tracking number",
+
+  "error.title.NOVA_POSHTA_LABEL_FAILED": "Could not print the label",
+  "error.description.NOVA_POSHTA_LABEL_FAILED": "Nova Poshta did not return a PDF sticker",
+
+  "error.title.DELIVERY_DETAILS_REQUIRED": "Delivery details are incomplete",
+  "error.description.DELIVERY_DETAILS_REQUIRED": "Fill in recipient, city and warehouse before creating a waybill",
+
+  "error.title.SHIPMENT_NOT_SUPPORTED": "Waybill is not available",
+  "error.description.SHIPMENT_NOT_SUPPORTED": "This delivery service does not support creating a waybill",
+
+  "error.title.SHIPMENT_ALREADY_EXISTS": "Waybill already exists",
+  "error.description.SHIPMENT_ALREADY_EXISTS": "This order already has a tracking number",
+
+  "error.title.SHIPMENT_NOT_CREATED": "Waybill is missing",
+  "error.description.SHIPMENT_NOT_CREATED": "Create a waybill before printing the label",
+
+  "error.title.SHIPMENT_NOT_FOUND": "Waybill not found",
+  "error.description.SHIPMENT_NOT_FOUND": "Nova Poshta has no document with this number",
+
+  "response.title.DELIVERY_SHIPMENT_LOOKED_UP": "Waybill details loaded",
+  "response.description.DELIVERY_SHIPMENT_LOOKED_UP": "Recipient and parcel fields were filled from Nova Poshta",
+
   "response.title.LANGUAGES_FETCHED": "Languages fetched",
   "response.description.LANGUAGES_FETCHED": "Languages list successfully fetched",
 
@@ -257,6 +302,27 @@
   "response.title.WAREHOUSES_FETCHED": "Warehouses fetched",
   "response.description.WAREHOUSES_FETCHED": "Warehouses list successfully fetched",
 
+  "response.title.STORES_FETCHED": "Stores fetched",
+  "response.description.STORES_FETCHED": "Stores list has been loaded",
+  "response.title.STORE_TEAM_CALENDAR_FETCHED": "Team calendar loaded",
+  "response.description.STORE_TEAM_CALENDAR_FETCHED": "Store team calendar has been loaded",
+  "error.title.STORE_NOT_FOUND": "Store not found",
+  "error.description.STORE_NOT_FOUND": "The selected store was not found",
+  "response.title.STORE_CREATED": "Store created",
+  "response.description.STORE_CREATED": "New store has been created",
+  "response.title.STORE_EDITED": "Store updated",
+  "response.description.STORE_EDITED": "Store has been updated",
+  "response.title.STORES_REMOVED": "Stores removed",
+  "response.description.STORES_REMOVED": "Stores have been removed",
+  "error.title.STORE_NOT_EDITED": "Store not updated",
+  "error.description.STORE_NOT_EDITED": "Unable to update store",
+  "error.title.STORE_NOT_REMOVED": "Store not removed",
+  "error.description.STORE_NOT_REMOVED": "Unable to remove store",
+  "error.title.WAREHOUSE_NOT_FOUND": "Warehouse not found",
+  "error.description.WAREHOUSE_NOT_FOUND": "One or more warehouses were not found",
+  "error.title.CASHREGISTER_NOT_FOUND": "Cash register not found",
+  "error.description.CASHREGISTER_NOT_FOUND": "One or more cash registers were not found",
+
   "response.title.WAREHOUSE_CREATED": "Warehouse created",
   "response.description.WAREHOUSE_CREATED": "New warehouse has been created",
 
@@ -320,8 +386,11 @@
   "response.title.PRODUCTS_DUPLICATED": "Products duplicated",
   "response.description.PRODUCTS_DUPLICATED": "Products have been duplicated",
 
+  "response.title.PRODUCTS_IMPORT_PREVIEWED": "Import preview ready",
+  "response.description.PRODUCTS_IMPORT_PREVIEWED": "Review the rows before confirming import",
+
   "response.title.PRODUCTS_IMPORTED": "Products imported",
-  "response.description.PRODUCTS_IMPORTED": "Products have been imported successfully",
+  "response.description.PRODUCTS_IMPORTED": "Created: {{created}}, updated: {{updated}}, skipped: {{skipped}}, synced: {{synced}}, failed: {{failed}}",
 
   "response.title.PRODUCTS_EXPORTED": "Products exported",
   "response.description.PRODUCTS_EXPORTED": "Products have been exported successfully",
@@ -343,6 +412,34 @@
 
   "response.title.ORDER_STATUSES_REMOVED": "Order statuses removed",
   "response.description.ORDER_STATUSES_REMOVED": "Selected order statuses have been deleted",
+
+  "response.title.PRODUCT_STOCK_STATUSES_FETCHED": "Product stock statuses fetched",
+  "response.description.PRODUCT_STOCK_STATUSES_FETCHED": "Product stock statuses list successfully fetched",
+  "response.title.PRODUCT_STOCK_STATUS_CREATED": "Product stock status created",
+  "response.description.PRODUCT_STOCK_STATUS_CREATED": "New product stock status has been created",
+  "response.title.PRODUCT_STOCK_STATUS_NOT_EDITED": "Product stock status not edited",
+  "response.description.PRODUCT_STOCK_STATUS_NOT_EDITED": "Unable to edit product stock status",
+  "response.title.PRODUCT_STOCK_STATUS_EDITED": "Product stock status edited",
+  "response.description.PRODUCT_STOCK_STATUS_EDITED": "Product stock status has been updated",
+  "response.title.PRODUCT_STOCK_STATUSES_REMOVED": "Product stock statuses removed",
+  "response.description.PRODUCT_STOCK_STATUSES_REMOVED": "Selected product stock statuses have been deleted",
+
+  "response.title.INVENTORIES_FETCHED": "Inventories fetched",
+  "response.description.INVENTORIES_FETCHED": "Inventories list successfully fetched",
+  "response.title.INVENTORY_CREATED": "Inventory draft created",
+  "response.description.INVENTORY_CREATED": "Inventory draft has been created",
+  "response.title.INVENTORY_ITEM_UPSERTED": "Inventory item saved",
+  "response.description.INVENTORY_ITEM_UPSERTED": "Counted quantity has been saved",
+  "response.title.INVENTORY_CONFIRMED": "Inventory confirmed",
+  "response.description.INVENTORY_CONFIRMED": "Inventory has been confirmed and stock updated",
+  "response.title.INVENTORY_EDITED": "Inventory edited",
+  "response.description.INVENTORY_EDITED": "Inventory draft has been updated",
+  "response.title.INVENTORIES_REMOVED": "Inventories cancelled",
+  "response.description.INVENTORIES_REMOVED": "Selected inventories have been cancelled",
+  "response.title.INVENTORY_ITEMS_FETCHED": "Inventory items fetched",
+  "response.description.INVENTORY_ITEMS_FETCHED": "Inventory items successfully fetched",
+  "response.title.INVENTORY_EXPORTED": "Inventory exported",
+  "response.description.INVENTORY_EXPORTED": "Recount results have been exported to Excel",
 
   "response.title.WAREHOUSE_TRANSACTIONS_FETCHED": "Warehouse transactions fetched",
   "response.description.WAREHOUSE_TRANSACTIONS_FETCHED": "Warehouse transactions list successfully fetched",
@@ -410,6 +507,27 @@
   "response.title.ORDER_EDITED": "Order edited",
   "response.description.ORDER_EDITED": "Order has been updated",
 
+  "response.title.ORDER_SHIPMENT_CREATED": "Waybill created",
+  "response.description.ORDER_SHIPMENT_CREATED": "Nova Poshta tracking number has been saved",
+
+  "response.title.ORDER_SHIPMENTS_SYNCED": "Tracking updated",
+  "response.description.ORDER_SHIPMENTS_SYNCED": "Nova Poshta statuses have been synced",
+
+  "response.title.SETTINGS_FETCHED": "Settings loaded",
+  "response.description.SETTINGS_FETCHED": "Settings have been loaded",
+
+  "response.title.SETTING_CREATED": "Setting saved",
+  "response.description.SETTING_CREATED": "The setting has been created",
+
+  "response.title.SETTING_EDITED": "Setting saved",
+  "response.description.SETTING_EDITED": "The setting has been updated",
+
+  "response.title.SETTINGS_REMOVED": "Settings removed",
+  "response.description.SETTINGS_REMOVED": "The settings have been removed",
+
+  "error.title.SETTING_NOT_EDITED": "Setting was not saved",
+  "error.description.SETTING_NOT_EDITED": "Could not update the setting",
+
   "response.title.ORDERS_NOT_REMOVED": "Order not removed",
   "response.description.ORDERS_NOT_REMOVED": "Unable to remove selected order",
 
@@ -434,6 +552,30 @@
   "response.title.MONEY_TRANSACTIONS_FETCHED": "Money transactions fetched",
   "response.description.MONEY_TRANSACTIONS_FETCHED": "Money transactions list successfully fetched",
 
+  "response.title.MONEY_TRANSACTION_RECEIVED": "Money transfer received",
+  "response.description.MONEY_TRANSACTION_RECEIVED": "Incoming transfer has been confirmed",
+
+  "response.title.MONEY_TRANSACTION_CANCELLED": "Money transfer cancelled",
+  "response.description.MONEY_TRANSACTION_CANCELLED": "Incoming transfer has been cancelled and funds returned to the source",
+
+  "error.title.MONEY_TRANSACTION_NOT_FOUND": "Money transfer not found",
+  "error.description.MONEY_TRANSACTION_NOT_FOUND": "The transfer could not be found",
+
+  "error.title.MONEY_TRANSACTION_NOT_TRANSFER": "Not a transfer",
+  "error.description.MONEY_TRANSACTION_NOT_TRANSFER": "Only transfers can be received",
+
+  "error.title.MONEY_TRANSACTION_ALREADY_RECEIVED": "Already received",
+  "error.description.MONEY_TRANSACTION_ALREADY_RECEIVED": "This transfer has already been confirmed",
+
+  "error.title.MONEY_TRANSACTION_ALREADY_CANCELLED": "Already cancelled",
+  "error.description.MONEY_TRANSACTION_ALREADY_CANCELLED": "This transfer has already been cancelled",
+
+  "error.title.MONEY_TRANSACTION_NOT_RECEIVED": "Transfer not received",
+  "error.description.MONEY_TRANSACTION_NOT_RECEIVED": "Unable to confirm the incoming transfer",
+
+  "error.title.MONEY_TRANSACTION_NOT_CANCELLED": "Transfer not cancelled",
+  "error.description.MONEY_TRANSACTION_NOT_CANCELLED": "Unable to cancel the incoming transfer",
+
   "response.title.CLIENTS_FETCHED": "Clients fetched",
   "response.description.CLIENTS_FETCHED": "Clients list successfully fetched",
 
@@ -451,6 +593,12 @@
 
   "response.title.CLIENTS_REMOVED": "Clients removed",
   "response.description.CLIENTS_REMOVED": "Selected clients have been deleted",
+
+  "response.title.CLIENT_PAID": "Client paid",
+  "response.description.CLIENT_PAID": "Payment was applied to the client balance",
+
+  "response.title.ORDER_PAYED": "Order paid",
+  "response.description.ORDER_PAYED": "Payment was applied to the order",
 
   "response.title.AUTOMATION_CREATED": "Automation created",
   "response.description.AUTOMATION_CREATED": "New automation has been created",
@@ -507,5 +655,138 @@
   "response.description.EXPENSES_REMOVED": "Selected expenses have been deleted",
 
   "response.title.EXPENSES_FETCHED": "Expenses fetched",
-  "response.description.EXPENSES_FETCHED": "Expenses list successfully fetched"
+  "response.description.EXPENSES_FETCHED": "Expenses list successfully fetched",
+
+  "response.title.SITE_CREATED": "Site created",
+  "response.description.SITE_CREATED": "New site has been created",
+
+  "response.title.SITE_NOT_EDITED": "Site not edited",
+  "response.description.SITE_NOT_EDITED": "Unable to edit site",
+
+  "response.title.SITE_EDITED": "Site edited",
+  "response.description.SITE_EDITED": "Site has been updated",
+
+  "response.title.SITES_NOT_REMOVED": "Sites not removed",
+  "response.description.SITES_NOT_REMOVED": "Unable to remove selected sites",
+
+  "response.title.SITES_REMOVED": "Sites removed",
+  "response.description.SITES_REMOVED": "Selected sites have been deleted",
+
+  "response.title.SITES_FETCHED": "Sites fetched",
+  "response.description.SITES_FETCHED": "Sites list successfully fetched",
+
+  "response.title.SITE_PRODUCTS_SYNCED": "Products uploaded",
+  "response.description.SITE_PRODUCTS_SYNCED": "Uploaded {{synced}} of {{total}} products ({{failed}} failed)",
+  "response.title.SITE_PRODUCT_SYNCED": "Product created on site",
+  "response.description.SITE_PRODUCT_SYNCED": "The product was created on the site and linked",
+
+  "response.title.SITE_SYNC_MAPPING_FETCHED": "Sync mapping loaded",
+  "response.description.SITE_SYNC_MAPPING_FETCHED": "Site mapping loaded",
+
+  "response.title.SITE_SYNC_MAPPING_SAVED": "Mapping saved",
+  "response.description.SITE_SYNC_MAPPING_SAVED": "The link with the site has been saved",
+
+  "response.title.SITE_SYNC_SITE_ITEMS_FETCHED": "Site catalog loaded",
+  "response.description.SITE_SYNC_SITE_ITEMS_FETCHED": "Site catalog items loaded",
+
+  "error.title.SITE_NOT_FOUND": "Site not found",
+  "error.description.SITE_NOT_FOUND": "This site does not exist",
+
+  "error.title.SITE_INACTIVE": "Site is inactive",
+  "error.description.SITE_INACTIVE": "Enable the site before uploading products",
+
+  "error.title.SITE_SYNC_NOT_CONFIGURED": "Site is not configured",
+  "error.description.SITE_SYNC_NOT_CONFIGURED": "Fill in the site URL and API key",
+
+  "error.title.SITE_MODULE_OUTDATED": "Site module is outdated",
+  "error.description.SITE_MODULE_OUTDATED": "The program is newer than the module on the site. Copy the latest module from integrations/opencart.remnant into the shop and refresh modifications",
+
+  "error.title.SITE_LANGUAGES_NOT_MAPPED": "Languages are not mapped",
+  "error.description.SITE_LANGUAGES_NOT_MAPPED": "On Site sync, open the Languages tab and link each language from the program to a language on the site, then upload again",
+
+  "error.title.SITE_CURRENCY_NOT_SET": "Site currency is not set",
+  "error.description.SITE_CURRENCY_NOT_SET": "Set the site currency in site settings, then upload again",
+
+  "error.title.SITE_SYNC_FAILED": "Could not reach the site",
+  "error.description.SITE_SYNC_FAILED": "Check the site URL, API key, and that the Remnant module is enabled",
+
+  "error.title.SUPPLIER_NOT_FOUND": "Supplier not found",
+
+  "error.title.CLIENT_NOT_FOUND": "Client not found",
+  "error.description.CLIENT_NOT_FOUND": "The requested client was not found",
+  "error.title.CLIENT_REQUIRED": "Client is required",
+  "error.description.CLIENT_REQUIRED": "A client is required to take payment",
+  "error.description.SUPPLIER_NOT_FOUND": "This supplier does not exist",
+
+  "response.title.SUPPLIERS_FETCHED": "Suppliers fetched",
+  "response.description.SUPPLIERS_FETCHED": "Suppliers list successfully fetched",
+
+  "response.title.SUPPLIER_CREATED": "Supplier created",
+  "response.description.SUPPLIER_CREATED": "New supplier has been created",
+
+  "response.title.SUPPLIER_NOT_EDITED": "Supplier not edited",
+  "response.description.SUPPLIER_NOT_EDITED": "Unable to edit supplier",
+
+  "response.title.SUPPLIER_EDITED": "Supplier edited",
+  "response.description.SUPPLIER_EDITED": "Supplier has been updated",
+
+  "response.title.SUPPLIERS_NOT_REMOVED": "Suppliers not removed",
+  "response.description.SUPPLIERS_NOT_REMOVED": "Unable to remove selected suppliers",
+
+  "response.title.SUPPLIERS_REMOVED": "Suppliers removed",
+  "response.description.SUPPLIERS_REMOVED": "Selected suppliers have been deleted",
+
+  "response.title.PROCUREMENTS_FETCHED": "Procurements fetched",
+  "response.description.PROCUREMENTS_FETCHED": "Procurements list successfully fetched",
+  "response.title.PROCUREMENT_CREATED": "Procurement created",
+  "response.description.PROCUREMENT_CREATED": "New procurement has been created",
+  "response.title.PROCUREMENT_EDITED": "Procurement edited",
+  "response.description.PROCUREMENT_EDITED": "Procurement has been updated",
+  "response.title.PROCUREMENT_REMOVED": "Procurement removed",
+  "response.description.PROCUREMENT_REMOVED": "Procurement has been cancelled",
+  "response.title.PROCUREMENT_PAID": "Procurement paid",
+  "response.description.PROCUREMENT_PAID": "Payment has been recorded",
+  "response.title.PROCUREMENT_PAYMENT_CANCELLED": "Payment cancelled",
+  "response.description.PROCUREMENT_PAYMENT_CANCELLED": "The payment was reversed",
+  "response.title.SUPPLIER_PAID": "Supplier paid",
+  "response.description.SUPPLIER_PAID": "Payment was applied to the supplier balance",
+  "response.title.PROCUREMENT_CONFIRMED": "Procurement confirmed",
+  "response.description.PROCUREMENT_CONFIRMED": "Inbound warehouse transaction is waiting for receipt",
+  "response.title.PROCUREMENT_UNCONFIRMED": "Confirmation withdrawn",
+  "response.description.PROCUREMENT_UNCONFIRMED": "Inbound warehouse transaction was cancelled, procurement is a draft again",
+  "response.title.PROCUREMENT_RECEIVED": "Procurement received",
+  "response.description.PROCUREMENT_RECEIVED": "Stock has been received from the supplier",
+  "response.title.STOCK_LOTS_FETCHED": "Stock lots fetched",
+  "response.description.STOCK_LOTS_FETCHED": "Stock lots list successfully fetched",
+  "response.title.PAYMENT_APPLICATIONS_FETCHED": "Payment applications fetched",
+  "response.description.PAYMENT_APPLICATIONS_FETCHED": "Payment applications list successfully fetched",
+
+  "error.title.PROCUREMENT_WAREHOUSE_REQUIRED": "Warehouse required",
+  "error.description.PROCUREMENT_WAREHOUSE_REQUIRED": "Choose a warehouse to confirm the procurement",
+  "error.title.PROCUREMENT_ALREADY_CONFIRMED": "Already confirmed",
+  "error.description.PROCUREMENT_ALREADY_CONFIRMED": "This procurement already has an inbound warehouse transaction",
+  "error.title.PROCUREMENT_ITEMS_REQUIRED": "No items",
+  "error.description.PROCUREMENT_ITEMS_REQUIRED": "Add items before confirming the procurement",
+  "error.title.WAREHOUSE_TRANSACTION_NOT_AWAITING": "Not awaiting receipt",
+  "error.description.WAREHOUSE_TRANSACTION_NOT_AWAITING": "This warehouse transaction is not waiting to be received",
+  "error.title.WAREHOUSE_TRANSACTION_RECEIVE_EXCEEDS": "Too many units",
+  "error.description.WAREHOUSE_TRANSACTION_RECEIVE_EXCEEDS": "Received quantity exceeds the inbound remainder",
+  "error.title.PROCUREMENT_RECEIVE_EXCEEDS_ORDERED": "Too many units",
+  "error.description.PROCUREMENT_RECEIVE_EXCEEDS_ORDERED": "Received quantity exceeds the ordered remainder",
+  "error.title.PROCUREMENT_NOT_CONFIRMED": "Not confirmed",
+  "error.description.PROCUREMENT_NOT_CONFIRMED": "This procurement is still a draft",
+  "error.title.PROCUREMENT_CANCELLED": "Procurement cancelled",
+  "error.description.PROCUREMENT_CANCELLED": "Cancelled procurements cannot be unconfirmed",
+  "error.title.PROCUREMENT_ALREADY_RECEIVED": "Already received",
+  "error.description.PROCUREMENT_ALREADY_RECEIVED": "Stock has already been received, confirmation cannot be withdrawn",
+  "error.title.PROCUREMENT_NOT_DRAFT": "Not a draft",
+  "error.description.PROCUREMENT_NOT_DRAFT": "Items can be changed only while the procurement is a draft",
+  "error.title.PROCUREMENT_PAYMENT_NOT_FOUND": "Payment not found",
+  "error.description.PROCUREMENT_PAYMENT_NOT_FOUND": "This payment is not linked to a procurement",
+  "error.title.PROCUREMENT_PAYMENT_CANCELLED": "Already cancelled",
+  "error.description.PROCUREMENT_PAYMENT_CANCELLED": "This payment was already cancelled",
+  "error.title.WAREHOUSE_TRANSACTION_WAREHOUSE_LOCKED": "Warehouse locked",
+  "error.description.WAREHOUSE_TRANSACTION_WAREHOUSE_LOCKED": "Warehouse cannot be changed after stock has been received",
+  "error.title.WAREHOUSE_TRANSACTION_WAREHOUSE_REQUIRED": "Warehouse required",
+  "error.description.WAREHOUSE_TRANSACTION_WAREHOUSE_REQUIRED": "Choose a warehouse to receive the inbound"
 }

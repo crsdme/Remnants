@@ -1,33 +1,59 @@
+import type { RequestHandler } from 'express'
+import {
+  cancelMoneyTransactionResponseSchema,
+  cancelMoneyTransactionSchema,
+  createMoneyTransactionResponseSchema,
+  createMoneyTransactionSchema,
+  createMoneyTransactionTransferResponseSchema,
+  createMoneyTransactionTransferSchema,
+  getMoneyTransactionsResponseSchema,
+  getMoneyTransactionsSchema,
+  receiveMoneyTransactionResponseSchema,
+  receiveMoneyTransactionSchema,
+} from '@remnant/shared'
 import { Router } from 'express'
-import * as MoneyTransactionController from '../../controllers/money-transaction.controller'
-import { validateBodyRequest, validateQueryRequest } from '../../middleware'
-import { checkPermissions } from '../../middleware/permission.middleware'
-import { createMoneyTransactionSchema, getMoneyTransactionsSchema } from '../../schemas/money-transaction.schema'
+import * as MoneyTransactionController from '@/controllers/money-transaction.controller'
+import { checkPermissions, validateBodyRequest, validateQueryRequest, validateResponse } from '@/middleware'
 
 const router = Router()
 
 router.get(
   '/get',
   validateQueryRequest(getMoneyTransactionsSchema),
-  MoneyTransactionController.get,
+  validateResponse(getMoneyTransactionsResponseSchema),
+  MoneyTransactionController.get as RequestHandler,
 )
+
 router.post(
-  '/create',
+  '/create-transaction',
   validateBodyRequest(createMoneyTransactionSchema),
-  checkPermissions('money-transaction.create'),
-  MoneyTransactionController.create,
+  checkPermissions('moneyTransaction.create'),
+  validateResponse(createMoneyTransactionResponseSchema),
+  MoneyTransactionController.createTransaction as RequestHandler,
 )
-// router.post(
-//   '/edit',
-//   validateBodyRequest(editMoneyTransactionSchema),
-//   checkPermissions('money-transaction.edit'),
-//   MoneyTransactionController.edit,
-// )
-// router.post(
-//   '/remove',
-//   validateBodyRequest(removeMoneyTransactionsSchema),
-//   checkPermissions('money-transaction.remove'),
-//   MoneyTransactionController.remove,
-// )
+
+router.post(
+  '/create-transfer',
+  validateBodyRequest(createMoneyTransactionTransferSchema),
+  checkPermissions('moneyTransaction.transfer'),
+  validateResponse(createMoneyTransactionTransferResponseSchema),
+  MoneyTransactionController.createTransfer as RequestHandler,
+)
+
+router.post(
+  '/receive',
+  validateBodyRequest(receiveMoneyTransactionSchema),
+  checkPermissions('moneyTransaction.receive'),
+  validateResponse(receiveMoneyTransactionResponseSchema),
+  MoneyTransactionController.receive as RequestHandler,
+)
+
+router.post(
+  '/cancel',
+  validateBodyRequest(cancelMoneyTransactionSchema),
+  checkPermissions('moneyTransaction.cancel'),
+  validateResponse(cancelMoneyTransactionResponseSchema),
+  MoneyTransactionController.cancel as RequestHandler,
+)
 
 export default router

@@ -1,46 +1,49 @@
+import type { RequestHandler } from 'express'
+import {
+  createUserRoleResponseSchema,
+  createUserRoleSchema,
+  editUserRoleResponseSchema,
+  editUserRoleSchema,
+  getUserRoleSchema,
+  getUserRolesResponseSchema,
+  removeUserRoleSchema,
+  removeUserRolesResponseSchema,
+} from '@remnant/shared'
 import { Router } from 'express'
-import * as UserRoleController from '../../controllers/user-role.controller'
-import { uploadMiddleware, validateBodyRequest, validateQueryRequest, validateUpload } from '../../middleware/'
-import { checkPermissions } from '../../middleware/permission.middleware'
-import { createUserRoleSchema, duplicateUserRoleSchema, editUserRoleSchema, getUserRoleSchema, removeUserRoleSchema } from '../../schemas/user-role.schema'
+import * as UserRoleController from '@/controllers/user-role.controller'
+import { checkPermissions, validateBodyRequest, validateQueryRequest, validateResponse } from '@/middleware'
 
 const router = Router()
 
 router.get(
   '/get',
   validateQueryRequest(getUserRoleSchema),
-  UserRoleController.get,
+  validateResponse(getUserRolesResponseSchema),
+  UserRoleController.get as RequestHandler,
 )
+
 router.post(
   '/create',
-  checkPermissions('user-role.create'),
+  checkPermissions('userRole.create'),
   validateBodyRequest(createUserRoleSchema),
-  UserRoleController.create,
+  validateResponse(createUserRoleResponseSchema),
+  UserRoleController.create as RequestHandler,
 )
+
 router.post(
   '/edit',
-  checkPermissions('user-role.edit'),
+  checkPermissions('userRole.edit'),
   validateBodyRequest(editUserRoleSchema),
-  UserRoleController.edit,
+  validateResponse(editUserRoleResponseSchema),
+  UserRoleController.edit as RequestHandler,
 )
+
 router.post(
   '/remove',
-  checkPermissions('user-role.remove'),
+  checkPermissions('userRole.remove'),
   validateBodyRequest(removeUserRoleSchema),
-  UserRoleController.remove,
-)
-router.post(
-  '/import',
-  checkPermissions('user-role.import'),
-  uploadMiddleware({ fieldName: 'file', storageKey: 'import' }),
-  validateUpload('file'),
-  UserRoleController.importHandler,
-)
-router.post(
-  '/duplicate',
-  checkPermissions('user-role.duplicate'),
-  validateBodyRequest(duplicateUserRoleSchema),
-  UserRoleController.duplicate,
+  validateResponse(removeUserRolesResponseSchema),
+  UserRoleController.remove as RequestHandler,
 )
 
 export default router

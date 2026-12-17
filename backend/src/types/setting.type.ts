@@ -1,62 +1,40 @@
-import type { Code, IdType, Message, Status } from './common.type'
+import type {
+  SettingDTO,
+} from '@remnant/shared'
+import type { z } from 'zod'
+import type { settingDBSchema } from '../schemas'
+import {
+  createSettingSchema,
+  editSettingSchema,
+  getSettingsSchema,
+  removeSettingSchema,
+} from '@remnant/shared'
 
-export interface Setting {
-  id: IdType
-  value: string
-  description: string
-  scope: string
-  key: string
-  createdAt: Date
-  updatedAt: Date
-}
-export interface getSettingsResult {
-  status: Status
-  code: Code
-  message: Message
-  settings: Setting[]
-  settingsCount: number
-}
+export type SettingDB = z.infer<typeof settingDBSchema>
 
-interface getSettingsFilters {
-  key: string
-  scope: string
-  isPublic: boolean
+export type GetSettingsPayload = z.output<typeof getSettingsSchema>
+export function parseGetSettings(x: unknown): GetSettingsPayload {
+  return getSettingsSchema.parse(x)
 }
 
-export interface getSettingsParams {
-  filters?: Partial<getSettingsFilters>
+export type CreateSettingPayload = z.output<typeof createSettingSchema>
+export function parseCreateSetting(x: unknown): CreateSettingPayload {
+  return createSettingSchema.parse(x)
 }
 
-export interface createSettingResult {
-  status: Status
-  code: Code
-  message: Message
-  setting: Setting
+export type EditSettingPayload = z.output<typeof editSettingSchema>
+export function parseEditSetting(x: unknown): EditSettingPayload {
+  return editSettingSchema.parse(x)
 }
 
-export interface createSettingParams {
-  key: string
-  value: string
-  description: string
-  scope: string
+export type RemoveSettingPayload = z.output<typeof removeSettingSchema>
+export function parseRemoveSetting(x: unknown): RemoveSettingPayload {
+  return removeSettingSchema.parse(x)
 }
 
-export interface editSettingResult {
-  status: Status
-  code: Code
-  message: Message
-  setting: Setting
-}
+export type GetSettingsRepoPayload = GetSettingsPayload
+export interface GetSettingsRepoResult { items: SettingDTO[], total: number, page: number, pageSize: number }
 
-export interface editSettingParams {
-  key: string
-  value: string
-  description: string
-  scope: string
-}
+export type CreateSettingRepoPayload = CreateSettingPayload
 
-export interface removeSettingsResult {
-  status: Status
-  code: Code
-  message: Message
-}
+export type EditSettingRepoPayload = EditSettingPayload

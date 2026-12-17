@@ -1,123 +1,26 @@
-import type { Code, DateRange, IdType, Message, Pagination, Sorter, Status } from './common.type'
+import type { cancelMoneyTransactionSchema, createMoneyTransactionSchema, createMoneyTransactionTransferSchema, getMoneyTransactionsSchema, moneyTransactionSchema, receiveMoneyTransactionSchema } from '@remnant/shared'
+import type { z } from 'zod'
 
-export interface MoneyTransaction {
-  id: IdType
-  type: string
-  direction: string
-  account: string
-  amount: number
-  currency: string
-  sourceModel: string
-  sourceId: string
-  createdAt: Date
-  updatedAt: Date
-}
+import type {
+  createMoneyTransactionRepoSchema,
+  moneyTransactionPopulatedSchema,
+} from '@/schemas'
 
-export interface getMoneyTransactionsResult {
-  status: Status
-  code: Code
-  message: Message
-  moneyTransactions: MoneyTransaction[]
-  moneyTransactionsCount: number
-}
+export type MoneyTransactionDB = z.output<typeof moneyTransactionSchema>
 
-export interface getMoneyTransactionsFilters {
-  type: string
-  direction: string
-  account: string
-  amount: number
-  currency: string
-  cashregister: string
-  description: string
-  sourceModel: string
-  sourceId: string
-  createdAt: DateRange
-  updatedAt: DateRange
-}
+export type MoneyTransactionPopulated = z.output<typeof moneyTransactionPopulatedSchema>
 
-export interface getMoneyTransactionsSorters {
-  type: Sorter
-  direction: Sorter
-  account: Sorter
-  sourceModel: Sorter
-  sourceId: Sorter
-  createdAt: Sorter
-  updatedAt: Sorter
-}
+export type GetMoneyTransactionsPayload = z.output<typeof getMoneyTransactionsSchema>
 
-export interface getMoneyTransactionsParams {
-  filters?: Partial<getMoneyTransactionsFilters>
-  sorters?: Partial<getMoneyTransactionsSorters>
-  pagination?: Partial<Pagination>
-}
+export type CreateMoneyTransactionsPayload = z.output<typeof createMoneyTransactionSchema>
 
-export interface createMoneyTransactionResult {
-  status: Status
-  code: Code
-  message: Message
-  moneyTransaction: MoneyTransaction
-}
+export type CreateMoneyTransactionTransferPayload = z.output<typeof createMoneyTransactionTransferSchema>
 
-export interface createMoneyTransactionParams {
-  type: string
-  direction: string
-  account: string
-  cashregister: string
-  sourceModel: string
-  sourceId: string
-  currency: string
-  amount: number
-  role?: string
-  transferId?: string
-  description?: string
-}
+export type ReceiveMoneyTransactionPayload = z.output<typeof receiveMoneyTransactionSchema>
 
-export interface createMoneyTransferAccountParams {
-  type: string
-  direction: string
-  accountFrom: string
-  accountTo: string
-  cashregister: string
-  currency: string
-  amount: number
-  sourceModel: string
-}
+export type CancelMoneyTransactionPayload = z.output<typeof cancelMoneyTransactionSchema>
 
-export interface createMoneyTransferCashregisterParams {
-  type: string
-  direction: string
-  accountFrom: string
-  accountTo: string
-  cashregisterFrom: string
-  cashregisterTo: string
-  currency: string
-  amount: number
-  sourceModel: string
-}
+export type GetMoneyTransactionsRepoPayload = GetMoneyTransactionsPayload
+export interface GetMoneyTransactionsRepoResult { items: MoneyTransactionPopulated[], total: number, page: number, pageSize: number }
 
-export interface editMoneyTransactionResult {
-  status: Status
-  code: Code
-  message: Message
-  moneyTransaction: MoneyTransaction
-}
-
-export interface editMoneyTransactionParams {
-  id: IdType
-  type: string
-  direction: string
-  account: string
-  sourceModel: string
-  sourceId: string
-  amount: number
-}
-
-export interface removeMoneyTransactionsResult {
-  status: Status
-  code: Code
-  message: Message
-}
-
-export interface removeMoneyTransactionsParams {
-  ids: IdType[]
-}
+export type CreateMoneyTransactionsRepoPayload = z.output<typeof createMoneyTransactionRepoSchema>

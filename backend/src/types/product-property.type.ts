@@ -1,100 +1,36 @@
-import type { SUPPORTED_LANGUAGES_TYPE } from '../config/constants'
-import type { Code, DateRange, IdType, LanguageString, Message, Pagination, Sorter, Status } from './common.type'
+import type { z } from 'zod'
+import type { productPropertyDBSchema } from '../schemas'
+import {
+  createProductPropertySchema,
+  editProductPropertySchema,
+  getProductPropertySchema,
+  removeProductPropertySchema,
+} from '@remnant/shared'
 
-export interface ProductProperty {
-  id: IdType
-  names: LanguageString
-  options: IdType[]
-  priority: number
-  type: string
-  isMultiple: boolean
-  isRequired: boolean
-  showInTable: boolean
-  active: boolean
-  removed: boolean
-  createdAt: Date
-  updatedAt: Date
+export type ProductPropertyDB = z.infer<typeof productPropertyDBSchema>
+
+export type GetProductPropertiesPayload = z.output<typeof getProductPropertySchema>
+export function parseGetProductProperties(x: unknown): GetProductPropertiesPayload {
+  return getProductPropertySchema.parse(x)
 }
 
-export interface getProductPropertiesResult {
-  status: Status
-  code: Code
-  message: Message
-  productProperties: ProductProperty[]
-  productPropertiesCount: number
+export type CreateProductPropertyPayload = z.output<typeof createProductPropertySchema>
+export function parseCreateProductProperty(x: unknown): CreateProductPropertyPayload {
+  return createProductPropertySchema.parse(x)
 }
 
-export interface getProductPropertiesFilters {
-  ids: IdType[]
-  names: LanguageString
-  language: SUPPORTED_LANGUAGES_TYPE
-  options: IdType[]
-  type: string
-  priority: number
-  isMultiple: boolean
-  isRequired: boolean
-  showInTable: boolean
-  active: boolean[]
-  createdAt: DateRange
-  updatedAt: DateRange
+export type EditProductPropertyPayload = z.output<typeof editProductPropertySchema>
+export function parseEditProductProperty(x: unknown): EditProductPropertyPayload {
+  return editProductPropertySchema.parse(x)
 }
 
-export interface getProductPropertiesSorters {
-  names: Sorter
-  priority: Sorter
-  type: Sorter
-  isMultiple: Sorter
-  isRequired: Sorter
-  showInTable: Sorter
-  active: Sorter
+export type RemoveProductPropertiesPayload = z.output<typeof removeProductPropertySchema>
+export function parseRemoveProductProperties(x: unknown): RemoveProductPropertiesPayload {
+  return removeProductPropertySchema.parse(x)
 }
 
-export interface getProductPropertiesParams {
-  filters?: Partial<getProductPropertiesFilters>
-  sorters?: Partial<getProductPropertiesSorters>
-  pagination?: Partial<Pagination>
-}
+export type GetProductPropertiesRepoPayload = GetProductPropertiesPayload
 
-export interface createProductPropertyResult {
-  status: Status
-  code: Code
-  message: Message
-  productProperty: ProductProperty
-}
+export type CreateProductPropertyRepoPayload = CreateProductPropertyPayload
 
-export interface createProductPropertyParams {
-  names: LanguageString
-  priority?: number
-  type: string
-  showInTable: boolean
-  isRequired: boolean
-  active?: boolean
-}
-
-export interface editProductPropertyResult {
-  status: Status
-  code: Code
-  message: Message
-  productProperty: ProductProperty
-}
-
-export interface editProductPropertyParams {
-  id: IdType
-  names: LanguageString
-  priority?: number
-  type: string
-  isMultiple: boolean
-  showInTable: boolean
-  isRequired: boolean
-  active?: boolean
-}
-
-export interface removeProductPropertiesResult {
-  status: Status
-  code: Code
-  message: Message
-}
-
-export interface removeProductPropertiesParams {
-  ids: IdType[]
-}
+export type EditProductPropertyRepoPayload = EditProductPropertyPayload

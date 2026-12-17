@@ -1,45 +1,21 @@
-import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi'
+import { idSchema, languageStringSchema, numberFromStringSchema } from '@remnant/shared'
 import { z } from 'zod'
-import { booleanArraySchema, dateRangeSchema, idSchema, languageStringSchema, numberFromStringSchema, paginationSchema, sorterParamsSchema } from './common'
+import { currencyDBSchema } from './currency.schema'
 
-extendZodWithOpenApi(z)
-
-export const getCashregisterAccountsSchema = z.object({
-  filters: z.object({
-    ids: z.array(idSchema).optional(),
-    names: z.string().trim().optional(),
-    language: z.string().optional().default('en'),
-    active: booleanArraySchema.optional(),
-    priority: numberFromStringSchema.optional(),
-    cashregister: z.array(idSchema).optional(),
-    createdAt: dateRangeSchema.optional(),
-    updatedAt: dateRangeSchema.optional(),
-  }).optional().default({}),
-  sorters: z.object({
-    names: sorterParamsSchema.optional(),
-    active: sorterParamsSchema.optional(),
-    priority: sorterParamsSchema.optional(),
-    updatedAt: sorterParamsSchema.optional(),
-    createdAt: sorterParamsSchema.optional(),
-  }).optional().default({}),
-  pagination: paginationSchema.optional().default({}),
-})
-
-export const createCashregisterAccountSchema = z.object({
+export const cashregisterAccountDBSchema = z.object({
+  _id: idSchema,
+  seq: numberFromStringSchema,
   names: languageStringSchema,
-  currencies: z.array(idSchema).min(1, { message: 'Currency is required' }),
-  priority: z.number().optional().default(0),
-  active: z.boolean().optional().default(true),
+  currencyIds: z.array(idSchema),
+  priority: z.number(),
+  active: z.boolean(),
+  removed: z.boolean().default(false),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
 })
 
-export const editCashregisterAccountSchema = z.object({
-  id: idSchema,
-  names: languageStringSchema,
-  currencies: z.array(idSchema).min(1, { message: 'Currency is required' }),
-  priority: z.number().optional().default(0),
-  active: z.boolean().optional().default(true),
-})
-
-export const removeCashregisterAccountsSchema = z.object({
-  ids: z.array(idSchema).min(1),
+export const cashregisterAccountDBPopulatedSchema = cashregisterAccountDBSchema.omit({
+  currencyIds: true,
+}).extend({
+  currencies: z.array(currencyDBSchema),
 })

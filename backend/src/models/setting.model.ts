@@ -1,7 +1,10 @@
-import type { Setting } from '../types/setting.type'
+import type { HydratedDocument } from 'mongoose'
+import type { SettingDB } from '@/types/'
 import mongoose, { Schema } from 'mongoose'
 import { v4 as uuidv4 } from 'uuid'
-import { uuidValidator } from '../utils/uuidValidator'
+import { uuidValidator } from '@/utils/'
+
+type SettingDoc = HydratedDocument<SettingDB>
 
 const SettingSchema: Schema = new Schema(
   {
@@ -49,5 +52,6 @@ SettingSchema.set('toJSON', {
 })
 
 SettingSchema.index({ key: 1 })
+SettingSchema.index({ scope: 1, key: 1 })
 
-export const SettingModel = mongoose.model<Setting>('Setting', SettingSchema)
+export const SettingModel = mongoose.model<SettingDoc>('Setting', SettingSchema)

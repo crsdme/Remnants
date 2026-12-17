@@ -1,73 +1,99 @@
-import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi'
+import { idSchema, idSchemaOptional, languageStringSchema, minorNumberSchema } from '@remnant/shared'
 import { z } from 'zod'
-import { booleanArraySchema, dateRangeSchema, idSchema, languageStringSchema, numberFromStringSchema, paginationSchema, sorterParamsSchema } from './common'
 
-extendZodWithOpenApi(z)
+const moneyTransactionActorSchema = z.object({
+  id: z.string(),
+  name: z.string().trim(),
+}).nullable()
 
-export const getMoneyTransactionsSchema = z.object({
-  filters: z.object({
-    type: z.string().trim().optional(),
-    direction: z.string().trim().optional(),
-    accountId: z.string().trim().optional(),
-    amount: numberFromStringSchema.optional(),
-    currency: idSchema.optional(),
-    cashregister: idSchema.optional(),
-    description: z.string().trim().optional(),
-    sourceModel: z.string().trim().optional(),
-    sourceId: z.string().trim().optional(),
-    createdAt: dateRangeSchema.optional(),
-    updatedAt: dateRangeSchema.optional(),
-  }).optional().default({}),
-  sorters: z.object({
-    type: sorterParamsSchema.optional(),
-    direction: sorterParamsSchema.optional(),
-    accountId: sorterParamsSchema.optional(),
-    sourceModel: sorterParamsSchema.optional(),
-    sourceId: sorterParamsSchema.optional(),
-    updatedAt: sorterParamsSchema.optional(),
-    createdAt: sorterParamsSchema.optional(),
-  }).optional().default({}),
-  pagination: paginationSchema.optional().default({}),
-})
-
-const baseCreateMoneyTransactionSchema = z.object({
-  currency: idSchema,
-  amount: z.number(),
-  sourceModel: z.enum(['manual', 'cashregister', 'cashregisterAccount']),
-  sourceId: idSchema.optional(),
-  role: z.string().trim().optional(),
-  transferId: idSchema.optional(),
-  description: z.string().trim().optional(),
-})
-
-const singleTransactionSchema = baseCreateMoneyTransactionSchema.extend({
-  type: z.literal('income'),
+export const moneyTransactionSchema = z.object({
+  _id: idSchema,
+  seq: z.number(),
+  type: z.enum(['income', 'cancelled', 'expense', 'transfer', 'refund', 'investment', 'purchase', 'procurement']),
   direction: z.enum(['in', 'out']),
   account: idSchema,
-  cashregister: idSchema,
+  minorAmount: minorNumberSchema,
+  currencyId: idSchema,
+  cashregisterId: idSchema,
+  description: z.string().optional(),
+  sourceModel: z.string(),
+  sourceId: idSchema,
+  role: z.enum(['from', 'to']).nullable().optional(),
+  transferId: idSchemaOptional,
+  confirmed: z.boolean(),
+  confirmedBy: z.string().nullable().optional(),
+  confirmedAt: z.coerce.date().nullable().optional(),
+  createdBy: z.string().nullable().optional(),
+  cancelled: z.boolean().optional(),
+  cancelledBy: z.string().nullable().optional(),
+  cancelledAt: z.coerce.date().nullable().optional(),
+  minorBalanceBefore: z.number().nullable().optional(),
+  minorBalanceAfter: z.number().nullable().optional(),
+  removed: z.boolean(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
 })
 
-const transferAccountTransactionSchema = baseCreateMoneyTransactionSchema.extend({
-  type: z.literal('transfer-account'),
-  accountFrom: idSchema,
-  accountTo: idSchema,
-  cashregister: idSchema,
+export const moneyTransactionPopulatedSchema = z.object({
+  id: idSchema,
+  seq: z.number(),
+  type: z.enum(['income', 'cancelled', 'expense', 'transfer', 'refund', 'investment', 'purchase', 'procurement']),
+  direction: z.enum(['in', 'out']),
+  account: z.object({
+    id: idSchema,
+    names: languageStringSchema,
+  }),
+  minorAmount: minorNumberSchema,
+  minorBalanceBefore: z.number().nullable().optional(),
+  minorBalanceAfter: z.number().nullable().optional(),
+  currency: z.object({
+    id: idSchema,
+    names: languageStringSchema,
+    symbols: languageStringSchema,
+    scale: z.number(),
+  }),
+  cashregister: z.object({
+    id: idSchema,
+    names: languageStringSchema,
+    priority: z.number(),
+  }),
+  description: z.string().optional(),
+  sourceModel: z.enum(['manual', 'cashregister', 'cashregisterAccount', 'order', 'client', 'expense', 'procurement', 'supplier']),
+  sourceId: idSchemaOptional,
+  role: z.enum(['from', 'to']).nullable().optional(),
+  transferId: idSchemaOptional,
+  confirmed: z.boolean(),
+  cancelled: z.boolean().optional(),
+  awaitingReceive: z.boolean().optional(),
+  confirmedBy: moneyTransactionActorSchema.optional(),
+  confirmedAt: z.coerce.date().nullable().optional(),
+  createdBy: moneyTransactionActorSchema.optional(),
+  cancelledBy: moneyTransactionActorSchema.optional(),
+  cancelledAt: z.coerce.date().nullable().optional(),
+  removed: z.boolean().optional(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
 })
 
-const transferCashregisterTransactionSchema = baseCreateMoneyTransactionSchema.extend({
-  type: z.literal('transfer-cashregister'),
-  accountFrom: idSchema,
-  accountTo: idSchema,
-  cashregisterFrom: idSchema,
-  cashregisterTo: idSchema,
-})
-
-export const createMoneyTransactionSchema = z.discriminatedUnion('type', [
-  singleTransactionSchema,
-  transferAccountTransactionSchema,
-  transferCashregisterTransactionSchema,
-])
-
-export const removeMoneyTransactionsSchema = z.object({
-  ids: z.array(idSchema).min(1),
+export const createMoneyTransactionRepoSchema = z.object({
+  type: z.enum(['income', 'cancelled', 'expense', 'transfer', 'refund', 'investment', 'purchase', 'procurement']),
+  currencyId: idSchema,
+  minorAmount: minorNumberSchema,
+  direction: z.enum(['in', 'out']),
+  accountId: idSchema,
+  cashregisterId: idSchema,
+  sourceModel: z.enum(['manual', 'cashregister', 'cashregisterAccount', 'order', 'client', 'expense', 'procurement', 'supplier']),
+  sourceId: idSchemaOptional,
+  role: z.enum(['from', 'to']).nullable().optional(),
+  transferId: idSchemaOptional,
+  confirmed: z.boolean().optional(),
+  confirmedBy: z.string().nullable().optional(),
+  confirmedAt: z.coerce.date().nullable().optional(),
+  createdBy: z.string().nullable().optional(),
+  cancelled: z.boolean().optional(),
+  cancelledBy: z.string().nullable().optional(),
+  cancelledAt: z.coerce.date().nullable().optional(),
+  minorBalanceBefore: z.number().nullable().optional(),
+  minorBalanceAfter: z.number().nullable().optional(),
+  description: z.string().optional(),
 })

@@ -1,8 +1,11 @@
-import type { Order, OrderItem } from '../types/order.type'
+import type { HydratedDocument } from 'mongoose'
+import type { OrderDB, OrderItemDB } from '@/types'
 import mongoose, { Schema } from 'mongoose'
 import { v4 as uuidv4 } from 'uuid'
-import { uuidValidator } from '../utils/uuidValidator'
-import { CounterModel } from './counter.model'
+import { CounterModel } from '@/models/'
+import { uuidValidator } from '@/utils/'
+
+type OrderDoc = HydratedDocument<OrderDB>
 
 const OrderSchema: Schema = new Schema(
   {
@@ -15,50 +18,73 @@ const OrderSchema: Schema = new Schema(
       type: Number,
       default: 0,
     },
-    warehouse: {
+    warehouseId: {
       type: String,
-      ref: 'Warehouse',
+      ref: 'warehouse',
       required: true,
     },
-    deliveryService: {
+    deliveryServiceId: {
       type: String,
-      ref: 'DeliveryService',
+      ref: 'deliveryService',
       required: true,
     },
-    orderSource: {
+    orderSourceId: {
       type: String,
-      ref: 'OrderSource',
+      ref: 'orderSource',
       required: true,
     },
-    orderStatus: {
+    orderStatusId: {
       type: String,
-      ref: 'OrderStatus',
+      ref: 'orderStatus',
       required: true,
     },
-    orderPayments: [{
+    orderPaymentStatus: {
       type: String,
-      ref: 'OrderPayment',
-      required: true,
-    }],
-    client: {
+      enum: ['paid', 'unpaid', 'partially_paid', 'overpaid'],
+      default: 'unpaid',
+    },
+    clientId: {
       type: String,
-      ref: 'Client',
+      ref: 'client',
     },
     comment: {
       type: String,
       default: '',
     },
+    delivery: {
+      type: Schema.Types.Mixed,
+      default: undefined,
+    },
+    files: [{
+      _id: false,
+      path: {
+        type: String,
+        required: true,
+      },
+      filename: {
+        type: String,
+        required: true,
+      },
+      name: {
+        type: String,
+        required: true,
+      },
+      type: {
+        type: String,
+        required: true,
+      },
+    }],
     createdBy: {
       type: String,
-      ref: 'User',
+      ref: 'user',
     },
     confirmedBy: {
       type: String,
-      ref: 'User',
+      ref: 'user',
     },
     removedBy: {
       type: String,
-      ref: 'User',
+      ref: 'user',
     },
     removed: {
       type: Boolean,
@@ -68,13 +94,20 @@ const OrderSchema: Schema = new Schema(
   { timestamps: true },
 )
 
+type OrderItemDoc = HydratedDocument<OrderItemDB>
+
 const OrderItemSchema: Schema = new Schema({
-  order: {
+  _id: {
+    type: String,
+    default: uuidv4,
+    validate: uuidValidator,
+  },
+  orderId: {
     type: String,
     required: true,
     ref: 'Order',
   },
-  product: {
+  productId: {
     type: String,
     ref: 'Product',
     required: true,
@@ -84,28 +117,35 @@ const OrderItemSchema: Schema = new Schema({
     required: true,
     min: 1,
   },
-  price: {
+  minorManualPrice: { // ЦЕНА КОТОРАЯ БЫЛА ОТРЕДАКТИРОВАНА ВРУЧНУЮ
+    type: Number,
+  },
+  minorBasePrice: { // ЦЕНА ИЗ ТОВАРА
     type: Number,
     required: true,
   },
-  purchasePrice: {
+  minorPrice: { // ЦЕНА ЗА ЕДИНИЦУ ТОВАРА С УЧЕТОМ СКИДКИ И ОТРЕДАКТИРОВАННОЙ ЦЕНЫ
     type: Number,
     required: true,
   },
-  purchaseCurrency: {
+  minorPurchasePrice: {
+    type: Number,
+    required: true,
+  },
+  purchaseCurrencyId: {
     type: String,
     ref: 'Currency',
     required: true,
   },
-  profit: {
+  minorProfit: { // ПРИБЫЛЬ ЗА ЕДИНИЦУ ТОВАРА
     type: Number,
     required: true,
   },
-  currency: {
+  currencyId: {
     type: String,
     required: true,
   },
-  discountAmount: {
+  minorDiscountAmount: {
     type: Number,
     default: 0,
   },
@@ -152,20 +192,30 @@ OrderItemSchema.set('toJSON', {
   },
 })
 
-OrderSchema.pre('save', async function (next) {
-  const doc = this as any
-
-  if (doc.isNew && !doc.seq) {
+OrderSchema.pre('save', async function (this: OrderDoc, next) {
+  if (this.isNew) {
     const counter = await CounterModel.findByIdAndUpdate(
       'orders',
       { $inc: { seq: 1 } },
       { new: true, upsert: true },
     )
-    doc.seq = counter.seq
+    this.seq = counter.seq
   }
-
   next()
 })
 
-export const OrderModel = mongoose.model<Order>('order', OrderSchema)
-export const OrderItemModel = mongoose.model<OrderItem>('order-item', OrderItemSchema)
+OrderSchema.index({ removed: 1, seq: -1 })
+OrderSchema.index({ warehouseId: 1, removed: 1 })
+OrderSchema.index({ orderStatusId: 1, removed: 1 })
+OrderSchema.index({ orderSourceId: 1, removed: 1 })
+OrderSchema.index({ clientId: 1 })
+OrderSchema.index({ orderPaymentStatus: 1, removed: 1 })
+OrderSchema.index({ createdBy: 1 })
+OrderSchema.index({ createdAt: -1 })
+OrderSchema.index({ seq: 1 })
+
+OrderItemSchema.index({ orderId: 1, removed: 1 })
+OrderItemSchema.index({ productId: 1 })
+
+export const OrderModel = mongoose.model<OrderDoc>('order', OrderSchema)
+export const OrderItemModel = mongoose.model<OrderItemDoc>('order-item', OrderItemSchema)

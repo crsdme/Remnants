@@ -1,110 +1,44 @@
-import type { Code, DateRange, IdType, Message, Pagination, Sorter, Status } from './common.type'
+import type { z } from 'zod'
+import type {
+  createExpenseRepoSchema,
+  editExpenseRepoSchema,
+  expenseDBPopulatedSchema,
+  expenseDBSchema,
+} from '../schemas'
+import {
+  createExpenseSchema,
+  editExpenseSchema,
+  getExpensesSchema,
+  removeExpensesSchema,
+} from '@remnant/shared'
 
-export interface Expense {
-  id: IdType
-  seq: number
-  amount: number
-  currency: IdType
-  cashregister: IdType
-  cashregisterAccount: IdType
-  categories: IdType[]
-  sourceModel: string
-  sourceId: IdType
-  type: string
-  comment: string
-  createdBy: IdType
-  removedBy: IdType
-  removed: boolean
-  createdAt: Date
-  updatedAt: Date
+export type ExpenseDB = z.infer<typeof expenseDBSchema>
+
+export type ExpenseDBPopulated = z.infer<typeof expenseDBPopulatedSchema>
+
+export type GetExpensesPayload = z.output<typeof getExpensesSchema>
+export function parseGetExpenses(x: unknown): GetExpensesPayload {
+  return getExpensesSchema.parse(x)
 }
 
-export interface getExpensesResult {
-  status: Status
-  code: Code
-  message: Message
-  expenses: Expense[]
-  expensesCount: number
+export type CreateExpensePayload = z.output<typeof createExpenseSchema>
+export function parseCreateExpense(x: unknown): CreateExpensePayload {
+  return createExpenseSchema.parse(x)
 }
 
-export interface getExpensesFilters {
-  ids: IdType[]
-  amount: number
-  currency: IdType
-  cashregister: IdType
-  cashregisterAccount: IdType
-  categories: IdType[]
-  sourceModel: string
-  sourceId: IdType
-  type: string
-  createdAt: DateRange
-  updatedAt: DateRange
+export type EditExpensePayload = z.output<typeof editExpenseSchema>
+export function parseEditExpense(x: unknown): EditExpensePayload {
+  return editExpenseSchema.parse(x)
 }
 
-export interface getExpensesSorters {
-  amount: Sorter
-  currency: Sorter
-  cashregister: Sorter
-  cashregisterAccount: Sorter
-  category: Sorter
-  sourceModel: Sorter
-  sourceId: Sorter
-  type: Sorter
-  updatedAt: Sorter
-  createdAt: Sorter
+export type RemoveExpensesPayload = z.output<typeof removeExpensesSchema>
+export function parseRemoveExpenses(x: unknown): RemoveExpensesPayload {
+  return removeExpensesSchema.parse(x)
 }
 
-export interface getExpensesParams {
-  filters?: Partial<getExpensesFilters>
-  sorters?: Partial<getExpensesSorters>
-  pagination?: Partial<Pagination>
-}
+export type GetExpensesRepoPayload = GetExpensesPayload
+export interface GetExpensesRepoResult { items: ExpenseDBPopulated[], total: number, page: number, pageSize: number }
 
-export interface createExpenseResult {
-  status: Status
-  code: Code
-  message: Message
-  expense: Expense
-}
+export type CreateExpensesRepoPayload = z.output<typeof createExpenseRepoSchema>
 
-export interface createExpenseParams {
-  amount: number
-  currency: IdType
-  cashregister: IdType
-  cashregisterAccount: IdType
-  category: IdType
-  sourceModel: string
-  sourceId: IdType
-  type: string
-  comment?: string
-}
-
-export interface editExpenseResult {
-  status: Status
-  code: Code
-  message: Message
-  expense: Expense
-}
-
-export interface editExpenseParams {
-  id: IdType
-  amount: number
-  currency: IdType
-  cashregister: IdType
-  cashregisterAccount: IdType
-  category: IdType
-  sourceModel: string
-  sourceId: IdType
-  type: string
-  comment?: string
-}
-
-export interface removeExpensesResult {
-  status: Status
-  code: Code
-  message: Message
-}
-
-export interface removeExpensesParams {
-  ids: IdType[]
-}
+export type EditExpensesRepoPayload = z.output<typeof editExpenseRepoSchema>

@@ -1,33 +1,71 @@
+import type { RequestHandler } from 'express'
+import {
+  createExpenseResponseSchema,
+  createExpenseSchema,
+  editExpenseResponseSchema,
+  editExpenseSchema,
+  getExpensesResponseSchema,
+  getExpensesSchema,
+  removeExpensesResponseSchema,
+  removeExpensesSchema,
+} from '@remnant/shared'
 import { Router } from 'express'
-import * as ExpenseController from '../../controllers/expense.controller'
-import { validateBodyRequest, validateQueryRequest } from '../../middleware'
-import { checkPermissions } from '../../middleware/permission.middleware'
-import { createExpenseSchema, editExpenseSchema, getExpensesSchema, removeExpensesSchema } from '../../schemas/expense.schema'
+import * as ExpenseController from '@/controllers/expense.controller'
+import { checkPermissions, uploadMiddleware, validateBodyRequest, validateQueryRequest, validateResponse } from '@/middleware'
 
 const router = Router()
+
+const expenseFilesUpload = uploadMiddleware({
+  fieldName: 'uploadedFiles',
+  storageKey: 'expenseFiles',
+  mode: 'multiple',
+  maxCount: 10,
+  allowedMimeTypes: [
+    'image/jpeg',
+    'image/png',
+    'image/gif',
+    'image/webp',
+    'application/pdf',
+    'text/plain',
+    'text/csv',
+    'application/csv',
+    'application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ],
+  allowedExtensions: ['.pdf', '.txt', '.xls', '.xlsx', '.csv', '.png', '.jpg', '.jpeg', '.webp', '.gif'],
+})
 
 router.get(
   '/get',
   validateQueryRequest(getExpensesSchema),
-  ExpenseController.get,
+  validateResponse(getExpensesResponseSchema),
+  ExpenseController.get as RequestHandler,
 )
+
 router.post(
   '/create',
-  validateBodyRequest(createExpenseSchema),
+  expenseFilesUpload,
+  validateBodyRequest(createExpenseSchema, { formData: true }),
   checkPermissions('expense.create'),
-  ExpenseController.create,
+  validateResponse(createExpenseResponseSchema),
+  ExpenseController.create as RequestHandler,
 )
+
 router.post(
   '/edit',
-  validateBodyRequest(editExpenseSchema),
+  expenseFilesUpload,
+  validateBodyRequest(editExpenseSchema, { formData: true }),
   checkPermissions('expense.edit'),
-  ExpenseController.edit,
+  validateResponse(editExpenseResponseSchema),
+  ExpenseController.edit as RequestHandler,
 )
+
 router.post(
   '/remove',
   validateBodyRequest(removeExpensesSchema),
   checkPermissions('expense.remove'),
-  ExpenseController.remove,
+  validateResponse(removeExpensesResponseSchema),
+  ExpenseController.remove as RequestHandler,
 )
 
 export default router

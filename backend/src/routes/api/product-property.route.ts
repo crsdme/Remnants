@@ -1,33 +1,49 @@
+import type { RequestHandler } from 'express'
+import {
+  createProductPropertyResponseSchema,
+  createProductPropertySchema,
+  editProductPropertyResponseSchema,
+  editProductPropertySchema,
+  getProductPropertiesResponseSchema,
+  getProductPropertySchema,
+  removeProductPropertiesResponseSchema,
+  removeProductPropertySchema,
+} from '@remnant/shared'
 import { Router } from 'express'
-import * as ProductPropertyController from '../../controllers/product-property.controller'
-import { validateBodyRequest, validateQueryRequest } from '../../middleware/'
-import { checkPermissions } from '../../middleware/permission.middleware'
-import { createProductPropertySchema, editProductPropertySchema, getProductPropertySchema, removeProductPropertySchema } from '../../schemas/product-property.schema'
+import * as ProductPropertyController from '@/controllers/product-property.controller'
+import { checkPermissions, validateBodyRequest, validateQueryRequest, validateResponse } from '@/middleware'
 
 const router = Router()
 
 router.get(
   '/get',
   validateQueryRequest(getProductPropertySchema),
-  ProductPropertyController.get,
+  validateResponse(getProductPropertiesResponseSchema),
+  ProductPropertyController.get as RequestHandler,
 )
+
 router.post(
   '/create',
   validateBodyRequest(createProductPropertySchema),
-  checkPermissions('product-property.create'),
-  ProductPropertyController.create,
+  checkPermissions('productProperty.create'),
+  validateResponse(createProductPropertyResponseSchema),
+  ProductPropertyController.create as RequestHandler,
 )
+
 router.post(
   '/edit',
   validateBodyRequest(editProductPropertySchema),
-  checkPermissions('product-property.edit'),
-  ProductPropertyController.edit,
+  checkPermissions('productProperty.edit'),
+  validateResponse(editProductPropertyResponseSchema),
+  ProductPropertyController.edit as RequestHandler,
 )
+
 router.post(
   '/remove',
   validateBodyRequest(removeProductPropertySchema),
-  checkPermissions('product-property.remove'),
-  ProductPropertyController.remove,
+  checkPermissions('productProperty.remove'),
+  validateResponse(removeProductPropertiesResponseSchema),
+  ProductPropertyController.remove as RequestHandler,
 )
 
 export default router

@@ -1,118 +1,79 @@
-import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi'
+import { idSchema, idSchemaOptional, languageStringSchema, numberFromStringSchema } from '@remnant/shared'
 import { z } from 'zod'
-import { dateRangeSchema, idSchema, numberFromStringSchema, paginationSchema, sorterParamsSchema } from './common'
+import { productDBPopulatedSchema } from './product.schema'
 
-extendZodWithOpenApi(z)
-
-export const getWarehouseTransactionsSchema = z.object({
-  filters: z.object({
-    type: z.string().trim().optional(),
-    direction: z.string().trim().optional(),
-    accountId: z.string().trim().optional(),
-    amount: numberFromStringSchema.optional(),
-    currency: idSchema.optional(),
-    cashregister: idSchema.optional(),
-    description: z.string().trim().optional(),
-    sourceModel: z.string().trim().optional(),
-    sourceId: z.string().trim().optional(),
-    createdAt: dateRangeSchema.optional(),
-    updatedAt: dateRangeSchema.optional(),
-  }).optional().default({}),
-  sorters: z.object({
-    type: sorterParamsSchema.optional(),
-    direction: sorterParamsSchema.optional(),
-    accountId: sorterParamsSchema.optional(),
-    sourceModel: sorterParamsSchema.optional(),
-    sourceId: sorterParamsSchema.optional(),
-    updatedAt: sorterParamsSchema.optional(),
-    createdAt: sorterParamsSchema.optional(),
-  }).optional().default({}),
-  pagination: paginationSchema.optional().default({}),
+export const warehouseTransactionDBSchema = z.object({
+  _id: idSchema,
+  seq: numberFromStringSchema,
+  type: z.string(),
+  fromWarehouseId: idSchemaOptional,
+  toWarehouseId: idSchemaOptional,
+  requiresReceiving: z.boolean().optional().default(true),
+  sourceModel: z.string().optional().nullable(),
+  sourceId: idSchemaOptional,
+  status: z.string(),
+  accepted: z.boolean().optional().default(false),
+  acceptedBy: idSchemaOptional,
+  createdBy: idSchemaOptional,
+  removedBy: idSchemaOptional,
+  comment: z.string().optional().default(''),
+  removedAt: z.coerce.date().optional().nullable(),
+  removed: z.boolean().default(false),
+  acceptedAt: z.coerce.date().optional().nullable(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
 })
 
-const baseCreateWarehouseTransactionSchema = z.object({
-  comment: z.string().trim().optional(),
-  products: z.array(z.object({
-    id: idSchema,
-    quantity: z.number(),
-  })),
-})
-
-const inWarehouseTransactionSchema = baseCreateWarehouseTransactionSchema.extend({
-  type: z.literal('in'),
-  toWarehouse: idSchema,
-})
-
-const outWarehouseTransactionSchema = baseCreateWarehouseTransactionSchema.extend({
-  type: z.literal('out'),
-  fromWarehouse: idSchema,
-})
-
-const transferWarehouseTransactionSchema = baseCreateWarehouseTransactionSchema.extend({
-  type: z.literal('transfer'),
-  fromWarehouse: idSchema,
-  toWarehouse: idSchema,
-  requiresReceiving: z.boolean().optional(),
-})
-
-export const createWarehouseTransactionSchema = z.discriminatedUnion('type', [
-  inWarehouseTransactionSchema,
-  outWarehouseTransactionSchema,
-  transferWarehouseTransactionSchema,
-])
-
-export const removeWarehouseTransactionsSchema = z.object({
-  ids: z.array(idSchema).min(1),
-})
-
-export const getWarehouseTransactionsItemsSchema = z.object({
-  filters: z.object({
-    transactionId: z.string().trim().optional(),
-  }).optional().default({}),
-  pagination: paginationSchema.optional().default({}),
-})
-
-const baseEditWarehouseTransactionSchema = z.object({
+export const WarehouseTransactionDBPopulatedSchema = warehouseTransactionDBSchema.omit({
+  _id: true,
+  fromWarehouseId: true,
+  toWarehouseId: true,
+  removed: true,
+}).extend({
   id: idSchema,
+  fromWarehouse: z.object({
+    id: idSchema,
+    names: languageStringSchema,
+  }).optional(),
+  toWarehouse: z.object({
+    id: idSchema,
+    names: languageStringSchema,
+  }).optional(),
+})
+
+export const warehouseTransactionItemDBSchema = z.object({
+  _id: idSchema,
+  transactionId: idSchema,
+  productId: idSchema,
+  quantity: z.number(),
+  receivedQuantity: z.number().optional().default(0),
+  minorPurchasePrice: z.number().optional(),
+  purchaseCurrencyId: idSchemaOptional,
+  price: z.number().optional(),
+})
+
+export const warehouseTransactionItemDBPopulatedSchema = warehouseTransactionItemDBSchema.extend({
+  product: productDBPopulatedSchema,
+})
+
+export const editWarehouseTransactionRepoSchema = z.object({
   comment: z.string().trim().optional(),
-  products: z.array(z.object({
-    id: idSchema,
-    quantity: z.number(),
-  })),
+  toWarehouseId: idSchemaOptional,
+  accepted: z.boolean().optional(),
+  acceptedBy: idSchemaOptional,
+  acceptedAt: z.date().optional(),
+  status: z.enum(['draft', 'confirmed', 'awaiting', 'received', 'cancelled']).optional(),
 })
 
-const inWarehouseTransactionEditSchema = baseEditWarehouseTransactionSchema.extend({
-  type: z.literal('in'),
-  toWarehouse: idSchema,
+export const editWarehouseTransactionItemRepoSchema = z.object({
+  receivedQuantity: z.number().optional(),
 })
 
-const outWarehouseTransactionEditSchema = baseEditWarehouseTransactionSchema.extend({
-  type: z.literal('out'),
-  fromWarehouse: idSchema,
-})
-
-const transferWarehouseTransactionEditSchema = baseEditWarehouseTransactionSchema.extend({
-  type: z.literal('transfer'),
-  fromWarehouse: idSchema,
-  toWarehouse: idSchema,
-  requiresReceiving: z.boolean().optional(),
-})
-
-export const editWarehouseTransactionSchema = z.discriminatedUnion('type', [
-  inWarehouseTransactionEditSchema,
-  outWarehouseTransactionEditSchema,
-  transferWarehouseTransactionEditSchema,
-])
-
-export const receiveWarehouseTransactionSchema = z.object({
-  id: idSchema,
-  products: z.array(z.object({
-    id: idSchema,
-    quantity: z.number(),
-    receivedQuantity: z.number(),
-  })),
-})
-export const scanBarcodeToDraftSchema = z.object({
-  barcode: z.string().trim(),
-  transactionId: z.string().trim().optional(),
+export const createWarehouseTransactionItemsRepoSchema = z.object({
+  transactionId: idSchema,
+  productId: idSchema,
+  quantity: z.number(),
+  receivedQuantity: z.number().optional(),
+  minorPurchasePrice: z.number().optional(),
+  purchaseCurrencyId: idSchemaOptional,
 })

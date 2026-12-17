@@ -1,25 +1,34 @@
 import type { NextFunction, Request, Response } from 'express'
-import logger from '../utils/logger'
+import type { HttpError } from '@/utils/httpError'
+import { getErrorSourceFromStack } from '@/utils/errorSource'
+import logger from '@/utils/logger'
 
-export function errorHandler(err: any, req: Request, res: Response, next: NextFunction): void {
-  logger.error(err)
+export function errorHandler(err: HttpError, req: Request, res: Response, next: NextFunction): void {
+  // Log a plain object: winston colorize assigns to `info.message`, which throws if `info` is an Error
+  // (or similar) whose `message` is getter-only.
+  const errorSource = getErrorSourceFromStack(err.stack)
+
+  logger.error({
+    message: err.message ?? 'Internal Server Error',
+    code: err.code,
+    statusCode: err.statusCode,
+    description: err.description,
+    source: errorSource ? `${errorSource.file}:${errorSource.line}` : undefined,
+    sourceLine: errorSource?.source,
+    stack: err.stack,
+  })
 
   if (res.headersSent)
     return next(err)
 
-  const statusCode = err.statusCode || 500
-  const code = err.code || 'INTERNAL_ERROR'
-  const message = err.message || 'Internal Server Error'
-  const description = err.description || ''
-
   const errorResponse = {
     error: {
-      code,
-      message,
-      description,
+      code: err.code ?? 'INTERNAL_ERROR',
+      message: err.message ?? 'Internal Server Error',
+      description: err.description ?? '',
+      ...(process.env.NODE_ENV !== 'production' && { stack: err.stack }),
     },
-    ...(process.env.NODE_ENV !== 'production' && { stack: err.stack }),
   }
 
-  res.status(statusCode).json(errorResponse)
+  res.status(err.statusCode ?? 500).json(errorResponse)
 }

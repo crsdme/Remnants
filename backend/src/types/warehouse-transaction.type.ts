@@ -1,161 +1,95 @@
-import type { Code, DateRange, IdType, Message, Pagination, Sorter, Status } from './common.type'
+import type {
+  createWarehouseTransactionItemsSchema,
+  getWarehouseTransactionDetailsSchema,
+  WarehouseTransactionDTO,
+} from '@remnant/shared'
+import type { z } from 'zod'
+import type {
+  createWarehouseTransactionItemsRepoSchema,
+  editWarehouseTransactionItemRepoSchema,
+  editWarehouseTransactionRepoSchema,
+  WarehouseTransactionDBPopulatedSchema,
+  warehouseTransactionDBSchema,
+  warehouseTransactionItemDBPopulatedSchema,
+  warehouseTransactionItemDBSchema,
+} from '@/schemas'
+import {
+  createWarehouseTransactionSchema,
+  editWarehouseTransactionSchema,
+  getWarehouseTransactionsItemsSchema,
+  getWarehouseTransactionsSchema,
+  receiveWarehouseTransactionSchema,
+  removeWarehouseTransactionsSchema,
+  scanBarcodeToDraftSchema,
+} from '@remnant/shared'
 
-export interface WarehouseTransaction {
-  id: IdType
-  type: string
-  fromWarehouse: string
-  toWarehouse: string
-  requiresReceiving: boolean
-  status: string
-  accepted: boolean
-  acceptedBy: string
+export type WarehouseTransactionDB = z.infer<typeof warehouseTransactionDBSchema>
+
+export type WarehouseTransactionDBPopulated = z.infer<typeof WarehouseTransactionDBPopulatedSchema>
+
+export type WarehouseTransactionItemDB = z.infer<typeof warehouseTransactionItemDBSchema>
+
+export type WarehouseTransactionItemDBPopulated = z.infer<typeof warehouseTransactionItemDBPopulatedSchema>
+
+export type GetWarehouseTransactionsPayload = z.output<typeof getWarehouseTransactionsSchema>
+export function parseGetWarehouseTransactions(x: unknown): GetWarehouseTransactionsPayload {
+  return getWarehouseTransactionsSchema.parse(x)
+}
+
+export type ScanBarcodeToDraftPayload = z.output<typeof scanBarcodeToDraftSchema>
+export function parseScanBarcodeToDraft(x: unknown): ScanBarcodeToDraftPayload {
+  return scanBarcodeToDraftSchema.parse(x)
+}
+
+export type GetWarehouseTransactionDetailsPayload = z.output<typeof getWarehouseTransactionDetailsSchema>
+
+export type GetWarehouseTransactionsItemsPayload = z.output<typeof getWarehouseTransactionsItemsSchema>
+export function parseGetWarehouseTransactionsItems(x: unknown): GetWarehouseTransactionsItemsPayload {
+  return getWarehouseTransactionsItemsSchema.parse(x)
+}
+
+export type CreateWarehouseTransactionPayload = z.output<typeof createWarehouseTransactionSchema>
+export function parseCreateWarehouseTransaction(x: unknown): CreateWarehouseTransactionPayload {
+  return createWarehouseTransactionSchema.parse(x)
+}
+
+export type EditWarehouseTransactionPayload = z.output<typeof editWarehouseTransactionSchema>
+export function parseEditWarehouseTransaction(x: unknown): EditWarehouseTransactionPayload {
+  return editWarehouseTransactionSchema.parse(x)
+}
+
+export type RemoveWarehouseTransactionsPayload = z.output<typeof removeWarehouseTransactionsSchema>
+export function parseRemoveWarehouseTransactions(x: unknown): RemoveWarehouseTransactionsPayload {
+  return removeWarehouseTransactionsSchema.parse(x)
+}
+
+export type ReceiveWarehouseTransactionPayload = z.output<typeof receiveWarehouseTransactionSchema>
+export function parseReceiveWarehouseTransaction(x: unknown): ReceiveWarehouseTransactionPayload {
+  return receiveWarehouseTransactionSchema.parse(x)
+}
+
+export type CreateWarehouseTransactionItemsPayload = z.output<typeof createWarehouseTransactionItemsSchema>
+
+export type GetWarehouseTransactionsRepoPayload = GetWarehouseTransactionsPayload
+export interface GetWarehouseTransactionsRepoResult { items: WarehouseTransactionDTO[], total: number, page: number, pageSize: number }
+
+export type GetWarehouseTransactionsItemsRepoPayload = GetWarehouseTransactionsItemsPayload
+export interface GetWarehouseTransactionsItemsRepoResult { items: WarehouseTransactionItemDBPopulated[], total: number, page: number, pageSize: number }
+
+export interface CreateWarehouseTransactionRepoPayload {
+  type: CreateWarehouseTransactionPayload['type']
+  fromWarehouseId?: string | null
+  toWarehouseId?: string | null
+  requiresReceiving?: boolean
+  status?: string
+  comment?: string
   createdBy: string
-  removedBy: string
-  comment: string
-  removedAt: Date
-  acceptedAt: Date
-  createdAt: Date
-  updatedAt: Date
+  sourceModel?: string | null
+  sourceId?: string | null
 }
 
-export interface WarehouseTransactionItem {
-  id: IdType
-  transactionId: string
-  productId: string
-  quantity: number
-  price: number
-}
+export type CreateWarehouseTransactionItemsRepoPayload = z.output<typeof createWarehouseTransactionItemsRepoSchema>
 
-export interface getWarehouseTransactionsResult {
-  status: Status
-  code: Code
-  message: Message
-  warehouseTransactions: WarehouseTransaction[]
-  warehouseTransactionsCount: number
-}
+export type EditWarehouseTransactionRepoPayload = z.output<typeof editWarehouseTransactionRepoSchema>
 
-export interface getWarehouseTransactionsFilters {
-  type: string
-  direction: string
-  account: string
-  amount: number
-  currency: string
-  cashregister: string
-  description: string
-  sourceModel: string
-  sourceId: string
-  createdAt: DateRange
-  updatedAt: DateRange
-}
-
-export interface getWarehouseTransactionsSorters {
-  type: Sorter
-  direction: Sorter
-  account: Sorter
-  sourceModel: Sorter
-  sourceId: Sorter
-  createdAt: Sorter
-  updatedAt: Sorter
-}
-
-export interface getWarehouseTransactionsParams {
-  filters?: Partial<getWarehouseTransactionsFilters>
-  sorters?: Partial<getWarehouseTransactionsSorters>
-  pagination?: Partial<Pagination>
-}
-
-export interface createWarehouseTransactionResult {
-  status: Status
-  code: Code
-  message: Message
-  warehouseTransaction: WarehouseTransaction
-}
-
-export interface createWarehouseTransactionParams {
-  type: string
-  fromWarehouse: string
-  toWarehouse: string
-  requiresReceiving: boolean
-  comment: string
-  products: {
-    id: string
-    quantity: number
-  }[]
-}
-
-export interface editWarehouseTransactionResult {
-  status: Status
-  code: Code
-  message: Message
-  warehouseTransaction: WarehouseTransaction
-}
-
-export interface editWarehouseTransactionParams {
-  id: IdType
-  type: string
-  fromWarehouse: string
-  toWarehouse: string
-  requiresReceiving: boolean
-  comment: string
-  products: {
-    id: string
-    quantity: number
-  }[]
-}
-
-export interface removeWarehouseTransactionsResult {
-  status: Status
-  code: Code
-  message: Message
-}
-
-export interface removeWarehouseTransactionsParams {
-  ids: IdType[]
-}
-
-export interface getWarehouseTransactionsItemsParams {
-  filters: {
-    transactionId: string
-  }
-  pagination?: {
-    current?: number
-    pageSize?: number
-  }
-}
-
-export interface getWarehouseTransactionsItemsResult {
-  status: Status
-  code: Code
-  message: Message
-  warehouseTransactionsItems: WarehouseTransactionItem[]
-  warehouseTransactionsItemsCount: number
-}
-
-export interface receiveWarehouseTransactionResult {
-  status: Status
-  code: Code
-  message: Message
-  warehouseTransaction: WarehouseTransaction
-}
-
-export interface receiveWarehouseTransactionParams {
-  id: IdType
-  products: {
-    id: IdType
-    quantity: number
-    receivedQuantity: number
-  }[]
-}
-
-export interface scanBarcodeToDraftParams {
-  barcode: string
-  transactionId?: string
-}
-
-export interface scanBarcodeToDraftResult {
-  status: Status
-  code: Code
-  message: Message
-  warehouseItems: WarehouseTransactionItem[]
-  transactionId?: string
-}
+export type EditWarehouseTransactionItemRepoPayload = z.output<typeof editWarehouseTransactionItemRepoSchema>

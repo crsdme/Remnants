@@ -1,55 +1,46 @@
-import type { ColumnSort } from '@tanstack/react-table'
+import type { ProductPropertyDTO, ProductPropertyOptionDTO } from '@remnant/shared'
+import type { Row } from '@tanstack/react-table'
 import { flexRender, getCoreRowModel, getExpandedRowModel, useReactTable } from '@tanstack/react-table'
-import { Pencil, Trash2 } from 'lucide-react'
+import { Pencil, SearchIcon, Trash2 } from 'lucide-react'
 import { Fragment, useMemo, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 
 import { useProductPropertyOptionQuery, useProductPropertyQuery } from '@/api/hooks'
-import { AdvancedFilters, AdvancedSorters, ColumnVisibilityMenu, TablePagination, TableSelectionDropdown } from '@/components'
-import { Badge, Button, Separator, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui'
-import { useProductPropertiesContext } from '@/contexts'
-import { useDebounceCallback } from '@/utils/hooks'
+import { ColumnVisibilityMenu, ConfirmPopover, PermissionGate, TablePagination } from '@/components'
+import { Badge, Button, Input, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui'
+import { useListQueryState, useLocale } from '@/utils/hooks'
 
+import { useProductPropertiesContext } from '../context'
 import { useColumns } from './columns'
 import { DataTableFilters } from './data-table-filters'
 
-export function DataTable() {
-  const { t, i18n } = useTranslation()
-  const productPropertiesContext = useProductPropertiesContext()
+const OPTION_TYPES = new Set(['select', 'multiSelect', 'color'])
 
-  const filtersInitialState = {
-    names: '',
-    isMultiple: undefined,
-    isRequired: undefined,
-    type: undefined,
-    priority: undefined,
-    active: [],
-    language: i18n.language,
-  }
+export function DataTable() {
+  const { t } = useLocale()
+  const productPropertiesContext = useProductPropertiesContext()
+  const {
+    pagination,
+    setPagination,
+    sorting,
+    setSorting,
+    filters,
+    setFilters,
+    sorters,
+  } = useListQueryState({
+    readFilters: params => ({
+      names: params.get('names'),
+    }),
+    writeFilters: (params, filters) => {
+      params.set('names', filters.names ?? '')
+    },
+  })
 
   const [columnVisibility, setColumnVisibility] = useState({})
-  const [rowSelection, setRowSelection] = useState({})
-  const [sorting, setSorting] = useState<ColumnSort[]>([])
-  const [pagination, setPagination] = useState({
-    current: 1,
-    pageSize: 10,
-  })
-  const [filters, setFilters] = useState(filtersInitialState)
   const [expanded, setExpanded] = useState({})
 
-  const sorters = useMemo(() => (
-    Object.fromEntries(sorting.map(({ id, desc }) => [id, desc ? 'desc' : 'asc']))
-  ), [sorting])
-
-  const { data: { productProperties = [], productPropertiesCount = 0 } = {}, isLoading, isFetching } = useProductPropertyQuery(
+  const { productProperties = [], productPropertiesCount = 0, isLoading, isFetching } = useProductPropertyQuery(
     { pagination, filters, sorters },
-    { options: {
-      select: response => ({
-        productProperties: response.data.productProperties,
-        productPropertiesCount: response.data.productPropertiesCount,
-      }),
-      placeholderData: prevData => prevData,
-    } },
+    { options: { placeholderData: prevData => prevData } },
   )
 
   const columns = useColumns()
@@ -59,18 +50,15 @@ export function DataTable() {
     columns,
     getCoreRowModel: getCoreRowModel(),
     onColumnVisibilityChange: setColumnVisibility,
-    onRowSelectionChange: setRowSelection,
     getExpandedRowModel: getExpandedRowModel(),
     onExpandedChange: setExpanded,
-    // getSubRows: row => row.options,
-    // getRowId: row => row.id,
     onSortingChange: setSorting,
     manualSorting: true,
     enableSortingRemoval: true,
+    getRowCanExpand: row => OPTION_TYPES.has(row.original.type),
     state: {
       sorting,
       columnVisibility,
-      rowSelection,
       expanded,
       pagination: {
         pageIndex: pagination.current - 1,
@@ -111,7 +99,7 @@ export function DataTable() {
     ))
   }
 
-  const renderRow = row => (
+  const renderRow = (row: Row<ProductPropertyDTO>) => (
     <Fragment key={row.id}>
       <TableRow
         data-state={row.getIsSelected() && 'selected'}
@@ -125,11 +113,9 @@ export function DataTable() {
           </TableCell>
         ))}
       </TableRow>
-      {row.getIsExpanded() && row.original.options?.length > 0 && (
+      {row.getIsExpanded() && OPTION_TYPES.has(row.original.type) && (
         <SubRowOptions
           property={row.original}
-          optionIds={row.original.options}
-          language={i18n.language}
           columnsLength={columns.length}
           editOption={productPropertiesContext.openOptionsModal}
           removeOption={productPropertiesContext.removeOption}
@@ -157,62 +143,13 @@ export function DataTable() {
     )
   }
 
-  const changePagination = useDebounceCallback((value: Pagination) => {
-    setPagination(state => ({ ...state, ...value }))
-  }, 50)
-
-  const handleBulkRemove = () => {
-    productPropertiesContext.removeProperty({ ids: Object.keys(rowSelection) })
-    setRowSelection({})
-  }
-
-  const advancedFiltersSubmit = (filters) => {
-    const filterValues = Object.fromEntries(filters.map(({ column, value }) => [column, value]))
-    setFilters(state => ({
-      ...state,
-      ...filterValues,
-    }))
-  }
-
-  const advancedFiltersCancel = () => {
-    setFilters(filtersInitialState)
-  }
-
-  const advancedSortersSubmit = (sorters) => {
-    const mapedSorters = sorters.map(({ column, value }) => ({
-      id: column,
-      desc: value === 'desc',
-    }))
-
-    setSorting(mapedSorters)
-  }
-
-  const advancedSortersCancel = () => {
-    setSorting([])
-  }
-
   return (
     <>
       <div className="w-full flex justify-between items-start max-md:flex-col gap-2 py-2">
         <div className="flex flex-wrap gap-2 items-center">
-          <AdvancedFilters
-            columns={columns}
-            onSubmit={advancedFiltersSubmit}
-            onCancel={advancedFiltersCancel}
-          />
-          <AdvancedSorters
-            columns={columns}
-            onSubmit={advancedSortersSubmit}
-            onCancel={advancedSortersCancel}
-          />
-          <Separator orientation="vertical" className="min-h-6 max-md:hidden" />
           <DataTableFilters filters={filters} setFilters={setFilters} />
         </div>
         <div className="flex gap-2">
-          <TableSelectionDropdown
-            selectedCount={Object.keys(rowSelection).length}
-            onRemove={handleBulkRemove}
-          />
           <ColumnVisibilityMenu table={table} tableId="product-properties" />
         </div>
       </div>
@@ -225,27 +162,42 @@ export function DataTable() {
       <TablePagination
         pagination={pagination}
         totalPages={Math.ceil(productPropertiesCount / pagination.pageSize)}
-        changePagination={changePagination}
-        selectedCount={Object.keys(rowSelection).length}
+        changePagination={setPagination}
         totalCount={productPropertiesCount}
       />
     </>
   )
 }
 
-function SubRowOptions({ property, optionIds, language, columnsLength, editOption, removeOption }) {
-  const enabled = !!optionIds.length
+function SubRowOptions({ property, columnsLength, editOption, removeOption }:
+{
+  property: ProductPropertyDTO
+  columnsLength: number
+  editOption: (option: ProductPropertyOptionDTO, property: ProductPropertyDTO) => void
+  removeOption: ({ ids }: { ids: string[] }) => void
+}) {
+  const { t, language } = useLocale()
+  const [search, setSearch] = useState('')
 
-  const { data, isLoading, isFetching, error } = useProductPropertyOptionQuery(
-    { pagination: { full: true }, filters: { ids: optionIds, language } },
+  const { productPropertyOptions, isLoading, error } = useProductPropertyOptionQuery(
+    {
+      pagination: { full: true },
+      filters: { productPropertyId: property.id, language },
+      sorters: { priority: 'asc' },
+    },
     { options: { placeholderData: prevData => prevData } },
   )
 
-  const options = data?.data?.productPropertiesOptions || []
+  const filteredOptions = useMemo(() => {
+    const query = search.trim().toLowerCase()
+    if (!query)
+      return productPropertyOptions
+    return productPropertyOptions.filter(option =>
+      (option.names[language] ?? '').toLowerCase().includes(query),
+    )
+  }, [productPropertyOptions, search, language])
 
-  if (!enabled)
-    return null
-  if (isLoading || isFetching) {
+  if (isLoading && productPropertyOptions.length === 0) {
     return (
       <TableRow className="animate-pulse">
         <TableCell colSpan={columnsLength}>
@@ -261,32 +213,76 @@ function SubRowOptions({ property, optionIds, language, columnsLength, editOptio
       </TableRow>
     )
   }
+
   return (
     <TableRow>
-      <TableCell colSpan={columnsLength} className="w-full">
-        <div className="flex flex-wrap gap-2 w-full">
-          {options.map(option => (
-            <Badge key={option.id}>
-              {option.color && <div className="w-3 h-3 rounded-full border border-black" style={{ backgroundColor: option.color }} />}
-              {option.names[language]}
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => removeOption({ ids: [option.id] })}
-                className="h-4 w-4 ml-1"
-              >
-                <Trash2 />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => editOption(option, property)}
-                className="h-4 w-4 ml-1"
-              >
-                <Pencil />
-              </Button>
+      <TableCell colSpan={columnsLength} className="bg-muted/30">
+        <div className="flex flex-col gap-2 py-1">
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 max-w-sm">
+              <SearchIcon className="absolute inset-y-0 my-auto left-2 h-4 w-4 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={event => setSearch(event.target.value)}
+                placeholder={t('page.product-properties.options.search')}
+                className="pl-8 h-8"
+              />
+            </div>
+            <Badge variant="outline">
+              {t('page.product-properties.options.count', { count: filteredOptions.length })}
             </Badge>
-          ))}
+          </div>
+
+          {filteredOptions.length === 0
+            ? (
+                <p className="text-sm text-muted-foreground px-1 py-2">
+                  {t('page.product-properties.options.empty')}
+                </p>
+              )
+            : (
+                <div className="max-h-64 overflow-y-auto border rounded-sm divide-y bg-background">
+                  {filteredOptions.map(option => (
+                    <div
+                      key={option.id}
+                      className="flex items-center gap-2 px-3 py-1.5 hover:bg-muted/50"
+                    >
+                      {option.color && (
+                        <div
+                          className="w-3 h-3 shrink-0 rounded-full border border-black/20"
+                          style={{ backgroundColor: option.color }}
+                        />
+                      )}
+                      <span className="flex-1 truncate text-sm">
+                        {option.names[language]}
+                      </span>
+                      <Badge variant="outline" className="shrink-0 text-xs">
+                        {option.priority}
+                      </Badge>
+                      <PermissionGate permission="productPropertyOption.edit">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => editOption(option, property)}
+                          className="h-7 w-7 shrink-0"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                      </PermissionGate>
+                      <PermissionGate permission="productPropertyOption.remove">
+                        <ConfirmPopover onConfirm={() => removeOption({ ids: [option.id] })}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 shrink-0 text-destructive"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </ConfirmPopover>
+                      </PermissionGate>
+                    </div>
+                  ))}
+                </div>
+              )}
         </div>
       </TableCell>
     </TableRow>

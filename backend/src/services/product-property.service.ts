@@ -1,107 +1,105 @@
-import type * as ProductPropertyTypes from '../types/product-property.type'
-import { ProductPropertyModel } from '../models'
-import { HttpError } from '../utils/httpError'
-import { buildQuery, buildSortQuery } from '../utils/queryBuilder'
+import type {
+  AuthUser,
+  CreateProductPropertyResponse,
+  EditProductPropertyResponse,
+  GetProductPropertiesResponse,
+  RemoveProductPropertiesResponse,
+} from '@remnant/shared'
+import type {
+  CreateProductPropertyPayload,
+  EditProductPropertyPayload,
+  GetProductPropertiesPayload,
+  RemoveProductPropertiesPayload,
+} from '@/types/'
+import { mapProductPropertyToDTO } from '@/mappers/'
+import * as ProductPropertyRepo from '@/repositories/product-property.repo'
+import * as AuditLogsService from '@/services/audit-logs.service'
+import { HttpError } from '@/utils/'
 
-export async function get(payload: ProductPropertyTypes.getProductPropertiesParams): Promise<ProductPropertyTypes.getProductPropertiesResult> {
-  const { current = 1, pageSize = 10 } = payload.pagination || {}
+export async function get({ payload }: { payload: GetProductPropertiesPayload }): Promise<GetProductPropertiesResponse> {
+  const { items, total, page, pageSize } = await ProductPropertyRepo.list(payload)
 
-  const {
-    ids = [],
-    names = '',
-    language = 'en',
-    options = undefined,
-    type = undefined,
-    priority = undefined,
-    active = undefined,
-    showInTable = undefined,
-    createdAt = {
-      from: undefined,
-      to: undefined,
-    },
-    updatedAt = {
-      from: undefined,
-      to: undefined,
-    },
-  } = payload.filters || {}
-
-  const sorters = buildSortQuery(payload.sorters || {}, { priority: 1 })
-
-  const filterRules = {
-    _id: { type: 'array' },
-    names: { type: 'string', langAware: true },
-    active: { type: 'array' },
-    options: { type: 'array' },
-    type: { type: 'exact' },
-    priority: { type: 'exact' },
-    showInTable: { type: 'exact' },
-    createdAt: { type: 'dateRange' },
-    updatedAt: { type: 'dateRange' },
-  } as const
-
-  const query = buildQuery({
-    filters: { _id: ids, names, options, type, priority, active, showInTable, createdAt, updatedAt },
-    rules: filterRules,
-    language,
-  })
-
-  const pipeline = [
-    {
-      $match: query,
-    },
-    {
-      $sort: sorters,
-    },
-    {
-      $facet: {
-        productProperties: [
-          { $skip: (current - 1) * pageSize },
-          { $limit: pageSize },
-        ],
-        totalCount: [
-          { $count: 'count' },
-        ],
+  return {
+    status: 'success',
+    code: 'PRODUCT_PROPERTIES_FETCHED',
+    message: 'Product properties fetched',
+    data: {
+      items,
+      pagination: {
+        page,
+        pageSize,
+        total,
       },
     },
-  ]
-
-  const productPropertiesRaw = await ProductPropertyModel.aggregate(pipeline).exec()
-
-  const productProperties = productPropertiesRaw[0].productProperties.map((doc: any) => ProductPropertyModel.hydrate(doc))
-  const productPropertiesCount = productPropertiesRaw[0].totalCount[0]?.count || 0
-
-  return { status: 'success', code: 'PRODUCT_PROPERTIES_FETCHED', message: 'Product properties fetched', productProperties, productPropertiesCount }
+  }
 }
 
-export async function create(payload: ProductPropertyTypes.createProductPropertyParams): Promise<ProductPropertyTypes.createProductPropertyResult> {
-  const productProperty = await ProductPropertyModel.create(payload)
+export async function create({ payload, user }: { payload: CreateProductPropertyPayload, user?: AuthUser }): Promise<CreateProductPropertyResponse> {
+  const productProperty = await ProductPropertyRepo.createOne(payload)
 
-  return { status: 'success', code: 'PRODUCT_PROPERTY_CREATED', message: 'Product property created', productProperty }
+  await AuditLogsService.record({
+    resourceType: 'product-property',
+    resourceId: productProperty._id.toString(),
+    action: 'create',
+    before: null,
+    after: productProperty,
+    createdBy: user?.id,
+  })
+
+  return {
+    status: 'success',
+    code: 'PRODUCT_PROPERTY_CREATED',
+    message: 'Product property created',
+    data: mapProductPropertyToDTO(productProperty),
+  }
 }
 
-export async function edit(payload: ProductPropertyTypes.editProductPropertyParams): Promise<ProductPropertyTypes.editProductPropertyResult> {
+export async function edit({ payload, user }: { payload: EditProductPropertyPayload, user?: AuthUser }): Promise<EditProductPropertyResponse> {
   const { id } = payload
+  const before = await ProductPropertyRepo.findById(id)
+  const productProperty = await ProductPropertyRepo.updateById(id, payload)
 
-  const productProperty = await ProductPropertyModel.findOneAndUpdate({ _id: id }, payload)
-
-  if (!productProperty) {
+  if (productProperty === null) {
     throw new HttpError(400, 'Product property not edited', 'PRODUCT_PROPERTY_NOT_EDITED')
   }
 
-  return { status: 'success', code: 'PRODUCT_PROPERTY_EDITED', message: 'Product property edited', productProperty }
+  await AuditLogsService.record({
+    resourceType: 'product-property',
+    resourceId: productProperty._id.toString(),
+    action: 'edit',
+    before,
+    after: productProperty,
+    createdBy: user?.id,
+  })
+
+  return {
+    status: 'success',
+    code: 'PRODUCT_PROPERTY_EDITED',
+    message: 'Product property edited',
+    data: mapProductPropertyToDTO(productProperty),
+  }
 }
 
-export async function remove(payload: ProductPropertyTypes.removeProductPropertiesParams): Promise<ProductPropertyTypes.removeProductPropertiesResult> {
-  const { ids } = payload
+export async function remove({ payload, user }: { payload: RemoveProductPropertiesPayload, user?: AuthUser }): Promise<RemoveProductPropertiesResponse> {
+  for (const id of payload.ids) {
+    const productProperty = await ProductPropertyRepo.removeById(id)
 
-  const productProperties = await ProductPropertyModel.updateMany(
-    { _id: { $in: ids } },
-    { $set: { removed: true } },
-  )
+    if (!productProperty)
+      throw new HttpError(400, 'Product properties not removed', 'PRODUCT_PROPERTIES_NOT_REMOVED')
 
-  if (!productProperties) {
-    throw new HttpError(400, 'Product properties not removed', 'PRODUCT_PROPERTIES_NOT_REMOVED')
+    await AuditLogsService.record({
+      resourceType: 'product-property',
+      resourceId: id,
+      action: 'remove',
+      before: productProperty,
+      after: null,
+      createdBy: user?.id,
+    })
   }
 
-  return { status: 'success', code: 'PRODUCT_PROPERTIES_REMOVED', message: 'Product properties removed' }
+  return {
+    status: 'success',
+    code: 'PRODUCT_PROPERTIES_REMOVED',
+    message: 'Product properties removed',
+  }
 }

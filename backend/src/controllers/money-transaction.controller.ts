@@ -1,9 +1,17 @@
-import type { NextFunction, Request, Response } from 'express'
-import * as MoneyTransactionService from '../services/money-transaction.service'
+import type { NextFunction, Response } from 'express'
+import type { CancelMoneyTransactionPayload, CreateMoneyTransactionsPayload, CreateMoneyTransactionTransferPayload, GetMoneyTransactionsPayload, ReceiveMoneyTransactionPayload, ValidatedAuthedRequest } from '@/types'
+import * as MoneyTransactionService from '@/services/money-transaction.service'
 
-export async function get(req: Request, res: Response, next: NextFunction) {
+export async function get(
+  req: ValidatedAuthedRequest<GetMoneyTransactionsPayload, never>,
+  res: Response,
+  next: NextFunction,
+) {
   try {
-    const serviceResponse = await MoneyTransactionService.get(req.body)
+    const serviceResponse = await MoneyTransactionService.get({
+      payload: req.validated.query,
+      user: req.user,
+    })
 
     res.status(200).json(serviceResponse)
   }
@@ -12,9 +20,16 @@ export async function get(req: Request, res: Response, next: NextFunction) {
   }
 }
 
-export async function create(req: Request, res: Response, next: NextFunction) {
+export async function createTransaction(
+  req: ValidatedAuthedRequest<CreateMoneyTransactionsPayload, never>,
+  res: Response,
+  next: NextFunction,
+) {
   try {
-    const serviceResponse = await MoneyTransactionService.create(req.body)
+    const serviceResponse = await MoneyTransactionService.createTransaction({
+      payload: req.validated.body,
+      user: req.user,
+    })
 
     res.status(201).json(serviceResponse)
   }
@@ -23,24 +38,56 @@ export async function create(req: Request, res: Response, next: NextFunction) {
   }
 }
 
-// export async function edit(req: Request, res: Response, next: NextFunction) {
-//   try {
-//     const serviceResponse = await MoneyTransactionService.edit(req.body)
+export async function createTransfer(
+  req: ValidatedAuthedRequest<CreateMoneyTransactionTransferPayload, never>,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const serviceResponse = await MoneyTransactionService.createTransfer({
+      payload: req.validated.body,
+      user: req.user,
+    })
 
-//     res.status(200).json(serviceResponse)
-//   }
-//   catch (err) {
-//     next(err)
-//   }
-// }
+    res.status(201).json(serviceResponse)
+  }
+  catch (err) {
+    next(err)
+  }
+}
 
-// export async function remove(req: Request, res: Response, next: NextFunction) {
-//   try {
-//     const serviceResponse = await MoneyTransactionService.remove(req.body)
+export async function receive(
+  req: ValidatedAuthedRequest<ReceiveMoneyTransactionPayload, never>,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const serviceResponse = await MoneyTransactionService.receive({
+      payload: req.validated.body,
+      user: req.user,
+    })
 
-//     res.status(200).json(serviceResponse)
-//   }
-//   catch (err) {
-//     next(err)
-//   }
-// }
+    res.status(200).json(serviceResponse)
+  }
+  catch (err) {
+    next(err)
+  }
+}
+
+export async function cancel(
+  req: ValidatedAuthedRequest<CancelMoneyTransactionPayload, never>,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const serviceResponse = await MoneyTransactionService.cancel({
+      payload: req.validated.body,
+      user: req.user,
+    })
+
+    res.status(200).json(serviceResponse)
+  }
+  catch (err) {
+    next(err)
+  }
+}

@@ -1,8 +1,7 @@
 import type { VariantProps } from 'class-variance-authority'
-
-import { Slot } from '@radix-ui/react-slot'
 import { cva } from 'class-variance-authority'
 import { Loader2 } from 'lucide-react'
+import { Slot } from 'radix-ui'
 import * as React from 'react'
 
 import { cn } from '@/utils/lib/utils'
@@ -14,7 +13,7 @@ const buttonVariants = cva(
       variant: {
         default: 'bg-primary text-primary-foreground shadow-xs hover:bg-primary/90',
         destructive:
-          'bg-destructive text-white shadow-xs hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40',
+          'bg-destructive text-destructive-foreground shadow-xs hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40',
         outline:
           'border border-input bg-background shadow-xs hover:bg-accent hover:text-accent-foreground',
         secondary: 'bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80',
@@ -35,12 +34,12 @@ const buttonVariants = cva(
   },
 )
 
-function Button({ ref, className, variant, size, asChild = false, loading = false, children, ...props }: React.ComponentProps<'button'> &
-  VariantProps<typeof buttonVariants> & {
+function Button({ ref, className, variant, size, asChild = false, loading = false, children, type = 'button', ...props }: React.ComponentProps<'button'>
+  & VariantProps<typeof buttonVariants> & {
     asChild?: boolean
     loading?: boolean
   } & { ref?: React.RefObject<HTMLButtonElement | null> }) {
-  const Comp = asChild ? Slot : 'button'
+  const Comp = asChild ? Slot.Slot : 'button'
 
   return (
     <Comp
@@ -48,6 +47,7 @@ function Button({ ref, className, variant, size, asChild = false, loading = fals
       data-slot="button"
       className={cn(buttonVariants({ variant, size, className }))}
       disabled={loading}
+      type={asChild ? undefined : type}
       {...props}
     >
       {loading

@@ -1,170 +1,83 @@
-import type { Code, DateRange, IdType, Message, Pagination, Sorter, Status } from './common.type'
-import type { OrderPayment, OrderPaymentParams } from './order-payment.type'
+import type {
+  createOrderSchema,
+  createOrderShipmentSchema,
+  editOrderSchema,
+  getOrderDetailsSchema,
+  printDraftInvoiceOrderSchema,
+  printInvoiceOrderSchema,
+  printOrderLabelOrderSchema,
+  printOrderShipmentLabelSchema,
+  removeOrdersSchema,
+  syncOrderShipmentsSchema,
+} from '@remnant/shared'
+import type { ClientSession } from 'mongoose'
+import type { z } from 'zod'
+import type {
+  createOrderItemRepoSchema,
+  createOrderRepoSchema,
+  editOrderItemRepoSchema,
+  editOrderRepoSchema,
+  orderDBPopulatedSchema,
+  orderDBSchema,
+  orderItemDBPopulatedSchema,
+  orderItemDBSchema,
+} from '@/schemas'
+import { getOrderItemsSchema, getOrdersSchema, payOrderSchema } from '@remnant/shared'
 
-export interface Order {
-  id: IdType
-  warehouse: string
-  deliveryService: string
-  orderSource: string
-  orderStatus: string
-  orderPayments: OrderPayment[]
-  totals: {
-    currency: IdType
-    total: number
-  }[]
-  client: IdType
-  comment: string
-  createdBy: string
-  confirmedBy: string
-  removedBy: string
-  removed: boolean
-  createdAt: Date
-  updatedAt: Date
+export type OrderDB = z.infer<typeof orderDBSchema>
+
+export type OrderItemDB = z.infer<typeof orderItemDBSchema>
+
+export type OrderItemDBPopulated = z.infer<typeof orderItemDBPopulatedSchema>
+
+export type OrderDBPopulated = z.infer<typeof orderDBPopulatedSchema>
+
+export type GetOrdersPayload = z.output<typeof getOrdersSchema>
+export function parseGetOrders(x: unknown): GetOrdersPayload {
+  return getOrdersSchema.parse(x)
 }
 
-export interface OrderItem {
-  order: IdType
-  product: string
-  quantity: number
-  price: number
-  currency: IdType
-  removedBy: string
-  removed: boolean
+export type GetOrderItemsPayload = z.output<typeof getOrderItemsSchema>
+export function parseGetOrderItems(x: unknown): GetOrderItemsPayload {
+  return getOrderItemsSchema.parse(x)
+}
+export type GetOrderDetailsPayload = z.output<typeof getOrderDetailsSchema>
+
+export type CreateOrderPayload = z.output<typeof createOrderSchema>
+
+export type EditOrderPayload = z.output<typeof editOrderSchema>
+
+export type RemoveOrdersPayload = z.output<typeof removeOrdersSchema>
+
+export type GetOrdersRepoPayload = GetOrdersPayload & { hasProfitPermission: boolean }
+export interface GetOrdersRepoResult { items: OrderDBPopulated[], total: number, page: number, pageSize: number }
+
+export type GetOrderItemsRepoPayload = GetOrderItemsPayload & { hasProfitPermission: boolean, session?: ClientSession }
+export interface GetOrderItemsRepoResult { items: OrderItemDBPopulated[], total: number, page: number, pageSize: number }
+
+export type CreateOrderRepoPayload = z.output<typeof createOrderRepoSchema>
+
+export type CreateOrderItemRepoPayload = z.output<typeof createOrderItemRepoSchema>
+
+export type EditOrderItemRepoPayload = z.output<typeof editOrderItemRepoSchema>
+
+export type EditOrderRepoPayload = z.output<typeof editOrderRepoSchema>
+
+export type PrintInvoiceOrderPayload = z.output<typeof printInvoiceOrderSchema>
+
+export type PrintDraftInvoiceOrderPayload = z.output<typeof printDraftInvoiceOrderSchema>
+
+export type PrintOrderLabelOrderPayload = z.output<typeof printOrderLabelOrderSchema>
+
+export type CreateOrderShipmentPayload = z.output<typeof createOrderShipmentSchema>
+
+export type PrintOrderShipmentLabelPayload = z.output<typeof printOrderShipmentLabelSchema>
+
+export type SyncOrderShipmentsPayload = z.output<typeof syncOrderShipmentsSchema>
+
+export type PayOrderPayload = z.output<typeof payOrderSchema>
+export function parsePayOrder(x: unknown): PayOrderPayload {
+  return payOrderSchema.parse(x)
 }
 
-export interface getOrdersResult {
-  status: Status
-  code: Code
-  message: Message
-  orders: Order[]
-  ordersCount: number
-}
-
-export interface getOrdersFilters {
-  ids: IdType[]
-  seq: string
-  warehouse: string
-  deliveryService: string
-  orderSource: string
-  orderStatus: string
-  orderPayments: OrderPayment[]
-  client: IdType
-  comment: string
-  createdBy: string
-  confirmedBy: string
-  removedBy: string
-  createdAt: DateRange
-  updatedAt: DateRange
-  removedAt: DateRange
-}
-
-export interface getOrdersSorters {
-  names: Sorter
-  color: Sorter
-  priority: Sorter
-  updatedAt: Sorter
-  createdAt: Sorter
-}
-
-export interface getOrdersParams {
-  filters?: Partial<getOrdersFilters>
-  sorters?: Partial<getOrdersSorters>
-  pagination?: Partial<Pagination>
-}
-
-export interface createOrderResult {
-  status: Status
-  code: Code
-  message: Message
-  order: Order
-}
-
-export interface createOrderParams {
-  warehouse: string
-  deliveryService: string
-  orderSource: string
-  orderStatus: string
-  orderPayments: OrderPaymentParams[]
-  client: IdType
-  items: OrderItem[]
-  comment: string
-  createdBy: string
-  confirmedBy: string
-  removedBy: string
-}
-
-export interface editOrderResult {
-  status: Status
-  code: Code
-  message: Message
-  order: Order
-}
-
-export interface editOrderParams {
-  id: IdType
-  warehouse: string
-  deliveryService: string
-  orderSource: string
-  orderStatus: string
-  orderPayments: OrderPayment[]
-  client: IdType
-  items: OrderItem[]
-  comment: string
-  createdBy: string
-  confirmedBy: string
-  removedBy: string
-}
-
-export interface removeOrdersResult {
-  status: Status
-  code: Code
-  message: Message
-}
-
-export interface removeOrdersParams {
-  ids: IdType[]
-}
-
-export interface getOrderItemsFilters {
-  order: IdType
-}
-
-export interface getOrderItemsParams {
-  filters?: Partial<getOrderItemsFilters>
-  pagination?: Partial<Pagination>
-}
-
-export interface getOrderItemsResult {
-  status: Status
-  code: Code
-  message: Message
-  orderItems: OrderItem[]
-  orderItemsCount: number
-}
-
-export interface getOrderPaymentsFilters {
-  order: IdType
-}
-
-export interface getOrderPaymentsParams {
-  filters?: Partial<getOrderPaymentsFilters>
-  pagination?: Partial<Pagination>
-}
-
-export interface getOrderPaymentsResult {
-  status: Status
-  code: Code
-  message: Message
-  orderPayments: OrderPayment[]
-  orderPaymentsCount: number
-}
-
-export interface payOrderResult {
-  status: Status
-  code: Code
-  message: Message
-}
-
-export interface payOrderParams {
-  id: IdType
-}
+export interface FindOneOrderRepoPayload { id?: string, seq?: number }

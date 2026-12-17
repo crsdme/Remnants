@@ -1,6 +1,13 @@
-import { useTranslation } from 'react-i18next'
-import { useUserRoleOptions } from '@/api/hooks'
-import { AsyncSelect } from '@/components'
+import {
+  useDeliveryServiceOptions,
+  useExpenseCategoryOptions,
+  useOrderSourceOptions,
+  useOrderStatusOptions,
+  useSiteOptions,
+  useStoreOptions,
+  useUserRoleOptions,
+} from '@/api/hooks'
+import { AsyncSelectNew } from '@/components/AsyncSelectNew'
 import {
   Button,
   Checkbox,
@@ -13,21 +20,28 @@ import {
   FormMessage,
   Input,
 } from '@/components/ui'
-import { useUserContext } from '@/contexts'
+import { useLocale } from '@/utils/hooks'
+import { useUserContext } from '../context'
+import { CashregisterAccessField, WarehouseAccessField } from './entity-access-field'
 
 export function UserForm() {
-  const { t, i18n } = useTranslation()
+  const { t, language } = useLocale()
   const { isLoading, form, closeModal, submitUserForm } = useUserContext()
 
   const loadUserRolesOptions = useUserRoleOptions()
-
-  const onSubmit = (values) => {
-    submitUserForm(values)
-  }
+  const loadStoreOptions = useStoreOptions()
+  const loadSiteOptions = useSiteOptions()
+  const loadExpenseCategoryOptions = useExpenseCategoryOptions()
+  const loadDeliveryServiceOptions = useDeliveryServiceOptions()
+  const loadOrderSourceOptions = useOrderSourceOptions()
+  const loadOrderStatusOptions = useOrderStatusOptions()
 
   return (
     <Form {...form}>
-      <form className="w-full space-y-1" onSubmit={form.handleSubmit(onSubmit)}>
+      <form
+        className="w-full min-w-0 max-w-full space-y-1"
+        onSubmit={(e) => { void form.handleSubmit(submitUserForm)(e) }}
+      >
         <FormField
           control={form.control}
           name="name"
@@ -100,7 +114,7 @@ export function UserForm() {
         />
         <FormField
           control={form.control}
-          name="role"
+          name="roleId"
           render={({ field }) => (
             <FormItem>
               <FormLabel>
@@ -110,15 +124,30 @@ export function UserForm() {
                 </p>
               </FormLabel>
               <FormControl>
-                <AsyncSelect
-                  fetcher={loadUserRolesOptions}
-                  renderOption={e => e.names[i18n.language]}
-                  getDisplayValue={e => e.names[i18n.language]}
+                <AsyncSelectNew
+                  {...field}
+                  loadOptions={loadUserRolesOptions}
+                  renderOption={e => e.names[language]}
+                  getDisplayValue={e => e.names[language]}
                   getOptionValue={e => e.id}
-                  width="100%"
-                  className="w-full"
-                  name="role"
-                  value={field.value}
+                  disabled={isLoading}
+                  clearable
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="access.warehouses"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t('page.users.form.access.warehouses')}</FormLabel>
+              <FormControl>
+                <WarehouseAccessField
+                  value={field.value ?? []}
                   onChange={field.onChange}
                   disabled={isLoading}
                 />
@@ -127,6 +156,171 @@ export function UserForm() {
             </FormItem>
           )}
         />
+
+        <FormField
+          control={form.control}
+          name="access.storeIds"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t('page.users.form.access.stores')}</FormLabel>
+              <FormDescription>
+                {t('page.users.form.access.stores.hint')}
+              </FormDescription>
+              <FormControl>
+                <AsyncSelectNew
+                  {...field}
+                  loadOptions={loadStoreOptions}
+                  renderOption={e => e.names[language]}
+                  getDisplayValue={e => e.names[language]}
+                  getOptionValue={e => e.id}
+                  disabled={isLoading}
+                  clearable
+                  multi
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="access.siteIds"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t('page.users.form.access.sites')}</FormLabel>
+              <FormControl>
+                <AsyncSelectNew
+                  {...field}
+                  loadOptions={async (params) => {
+                    return loadSiteOptions({
+                      query: params?.query ?? '',
+                      selectedValue: params?.selectedValue,
+                    })
+                  }}
+                  renderOption={e => e.names[language]}
+                  getDisplayValue={e => e.names[language]}
+                  getOptionValue={e => e.id}
+                  disabled={isLoading}
+                  clearable
+                  multi
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="access.expenseCategoryIds"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t('page.users.form.access.expenseCategories')}</FormLabel>
+              <FormControl>
+                <AsyncSelectNew
+                  {...field}
+                  loadOptions={loadExpenseCategoryOptions}
+                  renderOption={e => e.names[language]}
+                  getDisplayValue={e => e.names[language]}
+                  getOptionValue={e => e.id}
+                  disabled={isLoading}
+                  clearable
+                  multi
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="access.cashregisters"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t('page.users.form.access.cashregisters')}</FormLabel>
+              <FormControl>
+                <CashregisterAccessField
+                  value={field.value ?? []}
+                  onChange={field.onChange}
+                  disabled={isLoading}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="access.deliveryServiceIds"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t('page.users.form.access.deliveryServices')}</FormLabel>
+              <FormControl>
+                <AsyncSelectNew
+                  {...field}
+                  loadOptions={loadDeliveryServiceOptions}
+                  renderOption={e => e.names[language]}
+                  getDisplayValue={e => e.names[language]}
+                  getOptionValue={e => e.id}
+                  disabled={isLoading}
+                  clearable
+                  multi
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="access.orderSourceIds"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t('page.users.form.access.orderSources')}</FormLabel>
+              <FormControl>
+                <AsyncSelectNew
+                  {...field}
+                  loadOptions={loadOrderSourceOptions}
+                  renderOption={e => e.names[language]}
+                  getDisplayValue={e => e.names[language]}
+                  getOptionValue={e => e.id}
+                  disabled={isLoading}
+                  clearable
+                  multi
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="access.orderStatusIds"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t('page.users.form.access.orderStatuses')}</FormLabel>
+              <FormControl>
+                <AsyncSelectNew
+                  {...field}
+                  loadOptions={loadOrderStatusOptions}
+                  renderOption={e => e.names[language]}
+                  getDisplayValue={e => e.names[language]}
+                  getOptionValue={e => e.id}
+                  disabled={isLoading}
+                  clearable
+                  multi
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
         <div className="flex gap-2 flex-wrap pb-2">
           <FormField
             control={form.control}

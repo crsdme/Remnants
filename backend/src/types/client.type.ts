@@ -1,92 +1,46 @@
-import type { Code, DateRange, IdType, Message, Pagination, Sorter, Status } from './common.type'
+import type {
+  ClientDTO,
+} from '@remnant/shared'
+import type { z } from 'zod'
+import type { clientDBSchema } from '../schemas'
+import {
+  createClientSchema,
+  editClientSchema,
+  getClientsSchema,
+  payClientSchema,
+  removeClientsSchema,
+} from '@remnant/shared'
 
-export interface Client {
-  id: IdType
-  name: string
-  middleName: string
-  lastName: string
-  emails: string[]
-  phones: string[]
-  addresses: string[]
-  removed: boolean
-  createdAt: Date
-  updatedAt: Date
+export type ClientDB = z.infer<typeof clientDBSchema>
+
+export type GetClientsPayload = z.output<typeof getClientsSchema>
+export function parseGetClients(x: unknown): GetClientsPayload {
+  return getClientsSchema.parse(x)
 }
 
-export interface getClientsResult {
-  status: Status
-  code: Code
-  message: Message
-  clients: Client[]
-  clientsCount: number
+export type CreateClientPayload = z.output<typeof createClientSchema>
+export function parseCreateClient(x: unknown): CreateClientPayload {
+  return createClientSchema.parse(x)
 }
 
-export interface getClientsFilters {
-  name: string
-  middleName: string
-  lastName: string
-  emails: string[]
-  phones: string[]
-  addresses: string[]
-  createdAt: DateRange
-  updatedAt: DateRange
+export type EditClientPayload = z.output<typeof editClientSchema>
+export function parseEditClient(x: unknown): EditClientPayload {
+  return editClientSchema.parse(x)
 }
 
-export interface getClientsSorters {
-  name: Sorter
-  middleName: Sorter
-  lastName: Sorter
-  emails: Sorter
-  phones: Sorter
-  addresses: Sorter
-  updatedAt: Sorter
-  createdAt: Sorter
+export type RemoveClientsPayload = z.output<typeof removeClientsSchema>
+export function parseRemoveClients(x: unknown): RemoveClientsPayload {
+  return removeClientsSchema.parse(x)
 }
 
-export interface getClientsParams {
-  filters?: Partial<getClientsFilters>
-  sorters?: Partial<getClientsSorters>
-  pagination?: Partial<Pagination>
+export type PayClientPayload = z.output<typeof payClientSchema>
+export function parsePayClient(x: unknown): PayClientPayload {
+  return payClientSchema.parse(x)
 }
 
-export interface createClientResult {
-  status: Status
-  code: Code
-  message: Message
-  client: Client
-}
+export type GetClientsRepoPayload = GetClientsPayload
+export interface GetClientsRepoResult { items: ClientDTO[], total: number, page: number, pageSize: number }
 
-export interface createClientParams {
-  name: string
-  middleName: string
-  lastName: string
-  emails: string[]
-  phones: string[]
-}
+export type CreateClientsRepoPayload = CreateClientPayload
 
-export interface editClientResult {
-  status: Status
-  code: Code
-  message: Message
-  client: Client
-}
-
-export interface editClientParams {
-  id: IdType
-  name: string
-  middleName: string
-  lastName: string
-  emails: string[]
-  phones: string[]
-  addresses: string[]
-}
-
-export interface removeClientsResult {
-  status: Status
-  code: Code
-  message: Message
-}
-
-export interface removeClientsParams {
-  ids: IdType[]
-}
+export type EditClientsRepoPayload = EditClientPayload

@@ -1,46 +1,49 @@
+import type { RequestHandler } from 'express'
+import {
+  createUserResponseSchema,
+  createUserSchema,
+  editUserResponseSchema,
+  editUserSchema,
+  getUserSchema,
+  getUsersResponseSchema,
+  removeUserResponseSchema,
+  removeUserSchema,
+} from '@remnant/shared'
 import { Router } from 'express'
-import * as UserController from '../../controllers/user.controller'
-import { uploadMiddleware, validateBodyRequest, validateQueryRequest, validateUpload } from '../../middleware/'
-import { checkPermissions } from '../../middleware/permission.middleware'
-import { createUserSchema, duplicateUserSchema, editUserSchema, getUserSchema, removeUserSchema } from '../../schemas/user.schema'
+import * as UserController from '@/controllers/user.controller'
+import { checkPermissions, validateBodyRequest, validateQueryRequest, validateResponse } from '@/middleware'
 
 const router = Router()
 
 router.get(
   '/get',
   validateQueryRequest(getUserSchema),
-  UserController.get,
+  validateResponse(getUsersResponseSchema),
+  UserController.get as RequestHandler,
 )
+
 router.post(
   '/create',
   checkPermissions('user.create'),
   validateBodyRequest(createUserSchema),
-  UserController.create,
+  validateResponse(createUserResponseSchema),
+  UserController.create as RequestHandler,
 )
+
 router.post(
   '/edit',
   checkPermissions('user.edit'),
   validateBodyRequest(editUserSchema),
-  UserController.edit,
+  validateResponse(editUserResponseSchema),
+  UserController.edit as RequestHandler,
 )
+
 router.post(
   '/remove',
   checkPermissions('user.remove'),
   validateBodyRequest(removeUserSchema),
-  UserController.remove,
-)
-router.post(
-  '/import',
-  uploadMiddleware({ fieldName: 'file', storageKey: 'import' }),
-  validateUpload('file'),
-  checkPermissions('user.import'),
-  UserController.importHandler,
-)
-router.post(
-  '/duplicate',
-  validateBodyRequest(duplicateUserSchema),
-  checkPermissions('user.duplicate'),
-  UserController.duplicate,
+  validateResponse(removeUserResponseSchema),
+  UserController.remove as RequestHandler,
 )
 
 export default router

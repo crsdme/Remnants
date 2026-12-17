@@ -1,5 +1,5 @@
-import { ChevronsUpDown, LogOut } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
+import { ChevronsUpDown, LogOut, UserRound } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
 import {
   Avatar,
@@ -17,13 +17,14 @@ import {
   useSidebar,
 } from '@/components/ui'
 import { useAuthContext } from '@/contexts'
+import { useLocale } from '@/utils/hooks'
 
-export function NavUser({ user }) {
+export function NavUser({ user }: { user: any }) {
   const { isMobile } = useSidebar()
 
   const authContext = useAuthContext()
 
-  const { t } = useTranslation()
+  const { t } = useLocale()
 
   return (
     <SidebarMenu>
@@ -64,6 +65,14 @@ export function NavUser({ user }) {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            {authContext.permissions?.some(p => p === 'userProfile.page' || p === 'userProfile.read' || p === 'other.admin') && (
+              <DropdownMenuItem asChild>
+                <Link to="/profile">
+                  <UserRound />
+                  {t('component.sidemenu.label.profile')}
+                </Link>
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem onClick={() => authContext.logout()}>
               <LogOut />
               {t('component.sidemenu.label.logout')}

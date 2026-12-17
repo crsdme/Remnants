@@ -1,8 +1,5 @@
 import { Plus } from 'lucide-react'
-import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
 
-import { ImportButton, PermissionGate } from '@/components'
 import {
   Button,
   Sheet,
@@ -12,48 +9,19 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui'
-import { useUserContext } from '@/contexts'
-import { downloadCsv } from '@/utils/helpers/download'
+import { useAuthContext } from '@/contexts'
+import { hasPermission } from '@/utils/helpers/permission'
+import { useLocale } from '@/utils/hooks'
+import { useUserContext } from '../context'
 
 import { UserForm } from './form'
 
 export function ActionBar() {
-  const { t } = useTranslation()
-  const { isModalOpen, isLoading, openModal, isEdit, closeModal, importUsers } = useUserContext()
-  const [file, setFile] = useState<File | null>(null)
-
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    if (file) {
-      setFile(file)
-    }
-  }
-
-  const handleDownloadTemplate = () => {
-    const headers = [
-      'name',
-      'login',
-      'password',
-      'active',
-    ]
-
-    const row = [
-      'name',
-      'login',
-      'password',
-      'active',
-    ]
-
-    const csv = [headers, row].map(r => r.join(',')).join('\n')
-    downloadCsv(csv, 'users-template.csv', false)
-  }
-
-  const onImport = async () => {
-    const formData = new FormData()
-    formData.append('file', file)
-    importUsers(formData)
-    setFile(null)
-  }
+  const { t } = useLocale()
+  const { isModalOpen, isLoading, openModal, isEdit, closeModal } = useUserContext()
+  const { permissions } = useAuthContext()
+  const canCreate = hasPermission(permissions, 'user.create')
+  const canOpenForm = canCreate || hasPermission(permissions, 'user.edit')
 
   return (
     <div className="flex items-center justify-between flex-wrap gap-2">
@@ -62,36 +30,29 @@ export function ActionBar() {
         <p className="text-muted-foreground">{t('page.users.description')}</p>
       </div>
       <div className="flex items-center flex-wrap gap-2">
-        <PermissionGate permission="user.import">
-          <ImportButton
-            handleFileChange={handleFileChange}
-            handleDownloadTemplate={handleDownloadTemplate}
-            isFileSelected={!!file}
-            isLoading={isLoading}
-            onSubmit={onImport}
-          />
-        </PermissionGate>
-        <PermissionGate permission={['user.create']}>
+        {canOpenForm && (
           <Sheet open={isModalOpen} onOpenChange={() => closeModal()}>
-            <SheetTrigger asChild>
-              <Button onClick={() => openModal()} disabled={isLoading}>
-                <Plus />
-                {t('page.users.button.create')}
-              </Button>
-            </SheetTrigger>
-            <SheetContent className="sm:max-w-xl w-full overflow-y-auto" side="right">
+            {canCreate && (
+              <SheetTrigger asChild>
+                <Button onClick={() => openModal()} disabled={isLoading}>
+                  <Plus />
+                  {t('page.users.button.create')}
+                </Button>
+              </SheetTrigger>
+            )}
+            <SheetContent className="sm:max-w-xl w-full max-w-full overflow-y-auto overflow-x-hidden" side="right">
               <SheetHeader>
                 <SheetTitle>{t(`page.users.form.title.${isEdit ? 'edit' : 'create'}`)}</SheetTitle>
                 <SheetDescription>
                   {t(`page.users.form.description.${isEdit ? 'edit' : 'create'}`)}
                 </SheetDescription>
               </SheetHeader>
-              <div className="w-full pb-4 px-4">
+              <div className="w-full min-w-0 max-w-full pb-4 px-4">
                 <UserForm />
               </div>
             </SheetContent>
           </Sheet>
-        </PermissionGate>
+        )}
 
       </div>
     </div>

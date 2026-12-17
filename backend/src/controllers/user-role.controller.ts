@@ -1,10 +1,14 @@
-import type { NextFunction, Request, Response } from 'express'
-import * as UserRoleService from '../services/user-role.service'
-import { HttpError } from '../utils/httpError'
+import type { NextFunction, Response } from 'express'
+import type { CreateUserRolesPayload, EditUserRolesPayload, GetUserRolesPayload, RemoveUserRolesPayload, ValidatedRequest } from '@/types/'
+import * as UserRoleService from '@/services/user-role.service'
 
-export async function get(req: Request, res: Response, next: NextFunction) {
+export async function get(
+  req: ValidatedRequest<never, GetUserRolesPayload>,
+  res: Response,
+  next: NextFunction,
+) {
   try {
-    const serviceResponse = await UserRoleService.get(req.body)
+    const serviceResponse = await UserRoleService.get(req.validated.query)
 
     res.status(200).json(serviceResponse)
   }
@@ -13,9 +17,13 @@ export async function get(req: Request, res: Response, next: NextFunction) {
   }
 }
 
-export async function create(req: Request, res: Response, next: NextFunction) {
+export async function create(
+  req: ValidatedRequest<never, CreateUserRolesPayload>,
+  res: Response,
+  next: NextFunction,
+) {
   try {
-    const serviceResponse = await UserRoleService.create(req.body)
+    const serviceResponse = await UserRoleService.create(req.validated.body, req.user)
 
     res.status(201).json(serviceResponse)
   }
@@ -24,9 +32,13 @@ export async function create(req: Request, res: Response, next: NextFunction) {
   }
 }
 
-export async function edit(req: Request, res: Response, next: NextFunction) {
+export async function edit(
+  req: ValidatedRequest<never, EditUserRolesPayload>,
+  res: Response,
+  next: NextFunction,
+) {
   try {
-    const serviceResponse = await UserRoleService.edit(req.body)
+    const serviceResponse = await UserRoleService.edit(req.validated.body, req.user)
 
     res.status(200).json(serviceResponse)
   }
@@ -35,35 +47,13 @@ export async function edit(req: Request, res: Response, next: NextFunction) {
   }
 }
 
-export async function remove(req: Request, res: Response, next: NextFunction) {
+export async function remove(
+  req: ValidatedRequest<never, RemoveUserRolesPayload>,
+  res: Response,
+  next: NextFunction,
+) {
   try {
-    const serviceResponse = await UserRoleService.remove(req.body)
-
-    res.status(200).json(serviceResponse)
-  }
-  catch (err) {
-    next(err)
-  }
-}
-
-export async function duplicate(req: Request, res: Response, next: NextFunction) {
-  try {
-    const serviceResponse = await UserRoleService.duplicate(req.body)
-
-    res.status(200).json(serviceResponse)
-  }
-  catch (err) {
-    next(err)
-  }
-}
-
-export async function importHandler(req: Request, res: Response, next: NextFunction) {
-  try {
-    if (!req.file) {
-      throw new HttpError(400, 'No file uploaded', 'NO_FILE_UPLOADED')
-    }
-
-    const serviceResponse = await UserRoleService.importHandler({ file: req.file })
+    const serviceResponse = await UserRoleService.remove(req.validated.body, req.user)
 
     res.status(200).json(serviceResponse)
   }

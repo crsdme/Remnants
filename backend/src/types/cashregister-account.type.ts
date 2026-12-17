@@ -1,87 +1,43 @@
-import type { SUPPORTED_LANGUAGES_TYPE } from '../config/constants'
-import type { Code, DateRange, IdType, LanguageString, Message, Pagination, Sorter, Status } from './common.type'
+import type { CashregisterAccountDTO } from '@remnant/shared'
+import type { z } from 'zod'
+import type {
+  cashregisterAccountDBPopulatedSchema,
+  cashregisterAccountDBSchema,
+} from '../schemas'
+import {
+  createCashregisterAccountSchema,
+  editCashregisterAccountSchema,
+  getCashregisterAccountsSchema,
+  removeCashregisterAccountsSchema,
+} from '@remnant/shared'
 
-export interface CashregisterAccount {
-  id: IdType
-  names: LanguageString
-  currencies: string[]
-  priority: number
-  active: boolean
-  removed: boolean
-  createdAt: Date
-  updatedAt: Date
+export type CashregisterAccountDB = z.infer<typeof cashregisterAccountDBSchema>
+
+export type CashregisterAccountDBPopulated = z.infer<typeof cashregisterAccountDBPopulatedSchema>
+
+export type GetCashregisterAccountsPayload = z.output<typeof getCashregisterAccountsSchema>
+export function parseGetCashregisterAccounts(x: unknown): GetCashregisterAccountsPayload {
+  return getCashregisterAccountsSchema.parse(x)
 }
 
-export interface getCashregisterAccountsResult {
-  status: Status
-  code: Code
-  message: Message
-  cashregisterAccounts: CashregisterAccount[]
-  cashregisterAccountsCount: number
+export type CreateCashregisterAccountPayload = z.output<typeof createCashregisterAccountSchema>
+export function parseCreateCashregisterAccount(x: unknown): CreateCashregisterAccountPayload {
+  return createCashregisterAccountSchema.parse(x)
 }
 
-export interface getCashregisterAccountsFilters {
-  ids: IdType[]
-  names: LanguageString
-  language: SUPPORTED_LANGUAGES_TYPE
-  active: boolean[]
-  priority: number
-  balance: IdType
-  cashregister: IdType[]
-  createdAt: DateRange
-  updatedAt: DateRange
+export type EditCashregisterAccountPayload = z.output<typeof editCashregisterAccountSchema>
+export function parseEditCashregisterAccount(x: unknown): EditCashregisterAccountPayload {
+  return editCashregisterAccountSchema.parse(x)
 }
 
-export interface getCashregisterAccountsSorters {
-  names: Sorter
-  active: Sorter
-  priority: Sorter
-  accounts: Sorter
-  updatedAt: Sorter
-  createdAt: Sorter
+export type RemoveCashregisterAccountsPayload = z.output<typeof removeCashregisterAccountsSchema>
+export function parseRemoveCashregisterAccounts(x: unknown): RemoveCashregisterAccountsPayload {
+  return removeCashregisterAccountsSchema.parse(x)
 }
 
-export interface getCashregisterAccountsParams {
-  filters?: Partial<getCashregisterAccountsFilters>
-  sorters?: Partial<getCashregisterAccountsSorters>
-  pagination?: Partial<Pagination>
-}
+export type GetCashregisterAccountsRepoPayload = GetCashregisterAccountsPayload
+export interface GetCashregisterAccountsRepoResult { items: CashregisterAccountDTO[], total: number, page: number, pageSize: number }
 
-export interface createCashregisterAccountResult {
-  status: Status
-  code: Code
-  message: Message
-  cashregisterAccount: CashregisterAccount
-}
+export type CreateCashregisterAccountsRepoPayload = CreateCashregisterAccountPayload
 
-export interface createCashregisterAccountParams {
-  names: LanguageString
-  currencies: string[]
-  priority?: number
-  active?: boolean
-}
-
-export interface editCashregisterAccountResult {
-  status: Status
-  code: Code
-  message: Message
-  cashregisterAccount: CashregisterAccount
-}
-
-export interface editCashregisterAccountParams {
-  id: IdType
-  names: LanguageString
-  priority?: number
-  currencies: string[]
-  active?: boolean
-}
-
-export interface removeCashregisterAccountsResult {
-  status: Status
-  code: Code
-  message: Message
-}
-
-export interface removeCashregisterAccountsParams {
-  ids: IdType[]
-}
+export type EditCashregisterAccountsRepoPayload = EditCashregisterAccountPayload

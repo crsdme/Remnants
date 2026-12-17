@@ -1,7 +1,6 @@
-import { TrashIcon } from 'lucide-react'
+import { TrashIcon, XIcon } from 'lucide-react'
 import { useFieldArray } from 'react-hook-form'
-
-import { useTranslation } from 'react-i18next'
+import { CountrySelect } from '@/components/CountrySelect'
 import {
   Button,
   Form,
@@ -11,16 +10,24 @@ import {
   FormLabel,
   FormMessage,
   Input,
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Textarea,
 } from '@/components/ui'
-import { useClientContext } from '@/contexts'
+import { SOCIAL_TYPES } from '@/utils/constants'
+import { useLocale } from '@/utils/hooks'
+import { useClientContext } from '../context'
 
 export function ClientForm() {
-  const { t } = useTranslation()
+  const { t, language } = useLocale()
   const { isLoading, form, closeModal, submitClientForm } = useClientContext()
-
-  const onSubmit = (values) => {
-    submitClientForm(values)
-  }
 
   const { fields: phoneFields, append: appendPhone, remove: removePhone } = useFieldArray({
     control: form.control,
@@ -32,17 +39,25 @@ export function ClientForm() {
     name: 'emails',
   })
 
+  const { fields: socialsFields, append: appendSocial, remove: removeSocial } = useFieldArray({
+    control: form.control,
+    name: 'socials',
+  })
+
   return (
     <Form {...form}>
-      <form className="w-full space-y-1" onSubmit={form.handleSubmit(onSubmit)}>
+      <form
+        className="w-full space-y-1"
+        onSubmit={(e) => { void form.handleSubmit(v => submitClientForm(v))(e) }}
+      >
         <FormField
           control={form.control}
           name="name"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>{t('page.create-order.form.name')}</FormLabel>
+              <FormLabel>{t('page.clients.form.name')}</FormLabel>
               <FormControl>
-                <Input {...field} disabled={isLoading} placeholder={t('page.create-order.form.name')} />
+                <Input {...field} disabled={isLoading} placeholder={t('page.clients.form.name')} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -54,9 +69,9 @@ export function ClientForm() {
           name="middleName"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>{t('page.create-order.form.middleName')}</FormLabel>
+              <FormLabel>{t('page.clients.form.middleName')}</FormLabel>
               <FormControl>
-                <Input {...field} disabled={isLoading} placeholder={t('page.create-order.form.middleName')} />
+                <Input {...field} disabled={isLoading} placeholder={t('page.clients.form.middleName')} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -68,9 +83,27 @@ export function ClientForm() {
           name="lastName"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>{t('page.create-order.form.lastName')}</FormLabel>
+              <FormLabel>{t('page.clients.form.lastName')}</FormLabel>
               <FormControl>
-                <Input {...field} disabled={isLoading} placeholder={t('page.create-order.form.lastName')} />
+                <Input {...field} disabled={isLoading} placeholder={t('page.clients.form.lastName')} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="country"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t('page.clients.form.country')}</FormLabel>
+              <FormControl>
+                <CountrySelect
+                  locale={language}
+                  value={field.value as any}
+                  onChange={field.onChange}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -78,28 +111,29 @@ export function ClientForm() {
         />
 
         <FormItem>
-          <FormLabel>{t('page.create-order.form.phones')}</FormLabel>
-
+          <FormLabel>{t('page.clients.form.phones')}</FormLabel>
           {phoneFields.map((field, index) => (
-            <div key={field.id} className="flex items-center gap-2 mb-2">
-              <Input
-                {...form.register(`phones.${index}`)}
-                placeholder={t('page.create-order.form.phones')}
-                disabled={isLoading}
+            <InputGroup key={field.id}>
+              <InputGroupInput
+                {...form.register(`phones.${index}.value`)}
+                id={`phone-${index}`}
+                type="tel"
+                autoComplete="tel"
               />
-              <Button
-                type="button"
-                variant="destructive"
-                size="icon"
-                onClick={() => removePhone(index)}
-                disabled={isLoading}
-              >
-                <TrashIcon />
-              </Button>
-            </div>
+              <InputGroupAddon align="inline-end">
+                <InputGroupButton
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={() => removePhone(index)}
+                >
+                  <XIcon />
+                </InputGroupButton>
+              </InputGroupAddon>
+            </InputGroup>
           ))}
 
-          <Button type="button" onClick={() => appendPhone('')} disabled={isLoading}>
+          <Button type="button" variant="outline" onClick={() => appendPhone({ value: '' })} disabled={isLoading}>
             {t('button.add')}
           </Button>
 
@@ -107,33 +141,103 @@ export function ClientForm() {
         </FormItem>
 
         <FormItem>
-          <FormLabel>{t('page.create-order.form.emails')}</FormLabel>
+          <FormLabel>{t('page.clients.form.emails')}</FormLabel>
 
           {emailFields.map((field, index) => (
-            <div key={field.id} className="flex items-center gap-2 mb-2">
-              <Input
-                {...form.register(`emails.${index}`)}
-                placeholder={t('page.create-order.form.emails')}
-                disabled={isLoading}
+            <InputGroup key={field.id}>
+              <InputGroupInput
+                {...form.register(`emails.${index}.value`)}
+                id={`email-${index}`}
+                type="email"
+                autoComplete="email"
               />
-              <Button
-                type="button"
-                variant="destructive"
-                size="icon"
-                onClick={() => removeEmail(index)}
-                disabled={isLoading}
-              >
-                <TrashIcon />
-              </Button>
-            </div>
+              <InputGroupAddon align="inline-end">
+                <InputGroupButton
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={() => removeEmail(index)}
+                >
+                  <XIcon />
+                </InputGroupButton>
+              </InputGroupAddon>
+            </InputGroup>
           ))}
 
-          <Button type="button" onClick={() => appendEmail('')} disabled={isLoading}>
+          <Button type="button" variant="outline" onClick={() => appendEmail({ value: '' })} disabled={isLoading}>
             {t('button.add')}
           </Button>
 
           <FormMessage />
         </FormItem>
+
+        <FormItem>
+          <FormLabel>{t('page.clients.form.socials')}</FormLabel>
+          {socialsFields.map((f, idx) => (
+            <div key={f.id} className="flex items-center gap-2 mb-2">
+              <FormField
+                control={form.control}
+                name={`socials.${idx}.type`}
+                render={({ field }) => (
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <SelectTrigger className="w-[120px]">
+                      <SelectValue placeholder={t('page.clients.form.socials.type')} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {SOCIAL_TYPES.map(social => (
+                        <SelectItem key={social.id} value={social.id}>
+                          {t(`socials.type.${social.id}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name={`socials.${idx}.value`}
+                render={({ field }) => (
+                  <Input
+                    {...field}
+                    className="flex-1"
+                  />
+                )}
+              />
+
+              <Button
+                type="button"
+                variant="destructive"
+                size="icon"
+                onClick={() => removeSocial(idx)}
+              >
+                <TrashIcon />
+              </Button>
+            </div>
+          ))}
+          <FormMessage />
+          <Button
+            type="button"
+            onClick={() => appendSocial({ type: 'telegram', value: '' })}
+            className="w-full"
+          >
+            {t('button.add')}
+          </Button>
+        </FormItem>
+
+        <FormField
+          control={form.control}
+          name="comment"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t('page.clients.form.comment')}</FormLabel>
+              <FormControl>
+                <Textarea {...field} disabled={isLoading} placeholder={t('page.clients.form.comment')} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
 
         <div className="flex gap-2">
           <Button

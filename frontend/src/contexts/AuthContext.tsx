@@ -1,8 +1,10 @@
-import type { ReactNode } from 'react'
+import type { LoginRequest, SettingDTO, UserAccessScopesDTO, UserDTO } from '@remnant/shared'
+import type { Dispatch, ReactNode } from 'react'
+
+import { emptyUserAccessScopes } from '@remnant/shared'
 import { createContext, useContext, useEffect, useMemo, useReducer, useState } from 'react'
 
 import { useTranslation } from 'react-i18next'
-
 import { toast } from 'sonner'
 import { useAuthLogin, useAuthLogout, useRefreshToken } from '@/api/hooks'
 import { setupAxiosInterceptors } from '@/api/instance'
@@ -10,24 +12,28 @@ import { setupAxiosInterceptors } from '@/api/instance'
 interface AuthState {
   isAuthenticated: boolean
   isAuthChecked: boolean
-  user: User | null
+  user?: UserDTO
 }
+
+export type AuthUser = UserDTO & { settings: SettingDTO[], permissions: string[], access: UserAccessScopesDTO }
 
 interface AuthContextType {
   state: AuthState
-  user: User | null
-  permissions: Array<string>
-  dispatch: (state) => void
-  login: (state) => void
+  user: AuthUser | null
+  permissions: string[]
+  access: UserAccessScopesDTO
+  isLoggingIn: boolean
+  dispatch: Dispatch<{ type: 'LOGIN' | 'REFRESH' | 'LOGOUT' }>
+  login: (credentials: LoginRequest) => void
   logout: () => void
-  refresh: () => void
+  refresh: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 const LOCAL_STORAGE_KEY = 'profile'
 
-function authReducer(state, action) {
+function authReducer(state: AuthState, action: { type: 'LOGIN' | 'REFRESH' | 'LOGOUT' }) {
   switch (action.type) {
     case 'LOGIN':
       return {
@@ -49,20 +55,17 @@ function authReducer(state, action) {
   }
 }
 
-interface AuthProviderProps {
-  children: ReactNode
-}
-
-export function AuthProvider({ children }: AuthProviderProps) {
+export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(authReducer, {
     isAuthenticated: false,
     isAuthChecked: false,
   })
-  const [permissions, setPermissions] = useState([])
+  const [permissions, setPermissions] = useState<string[]>([])
+  const [access, setAccess] = useState<UserAccessScopesDTO>({ ...emptyUserAccessScopes })
 
   const { t } = useTranslation()
 
-  const [user, setUser] = useState<User & { settings: Setting[] } | null>(null)
+  const [user, setUser] = useState<AuthUser | null>(null)
 
   const useQueryRefreshToken = useRefreshToken({
     options: {
@@ -75,8 +78,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const useMutateAuthLogin = useAuthLogin({
     options: {
       onSuccess: ({ data }) => {
-        setUser({ ...data.user, settings: undefined, permissions: undefined })
+        const nextAccess = data.user.access ?? { ...emptyUserAccessScopes }
+        setUser({
+          ...data.user,
+          settings: data.user.settings ?? [],
+          permissions: data.user.permissions,
+          access: nextAccess,
+        } as AuthUser)
         setPermissions(data.user.permissions)
+        setAccess(nextAccess)
         localStorage.setItem('settings', JSON.stringify(data.user.settings))
         dispatch({ type: 'LOGIN' })
       },
@@ -90,26 +100,36 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const useMutateAuthLogout = useAuthLogout({
     options: {
       onSuccess: () => {
+        setAccess({ ...emptyUserAccessScopes })
+        setPermissions([])
         dispatch({ type: 'LOGOUT' })
       },
     },
   })
 
-  const login = (value) => {
+  const login = (value: LoginRequest) => {
     useMutateAuthLogin.mutate(value)
   }
 
-  const refresh = () => {
-    useQueryRefreshToken
+  const refresh = async (): Promise<void> => {
+    return useQueryRefreshToken
       .refetch()
-      .then(({ status, data }) => {
+      .then(async ({ status, data }) => {
         if (status === 'success') {
           setPermissions(data.data.permissions)
+          setAccess(data.data.access ?? { ...emptyUserAccessScopes })
+          setUser(prev => prev
+            ? {
+                ...prev,
+                permissions: data.data.permissions,
+                access: data.data.access ?? { ...emptyUserAccessScopes },
+              }
+            : prev)
           dispatch({ type: 'REFRESH' })
+          return
         }
-        else {
-          dispatch({ type: 'LOGOUT' })
-        }
+        dispatch({ type: 'LOGOUT' })
+        return Promise.reject(new Error('Token refresh failed'))
       })
   }
 
@@ -117,12 +137,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
     useMutateAuthLogout.mutate()
   }
 
-  const sendToast = (data) => {
+  const sendToast = (data: { code: string, description: string }) => {
     toast.error(t(`error.title.${data.code}`), { description: `${t(`error.description.${data.code}`)} ${data.description}` })
   }
 
   useEffect(() => {
-    refresh()
+    void refresh()
     setupAxiosInterceptors({
       logout,
       refresh,
@@ -141,17 +161,21 @@ export function AuthProvider({ children }: AuthProviderProps) {
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(user))
   }, [user])
 
+  const isLoggingIn = useMutateAuthLogin.isPending
+
   const value: AuthContextType = useMemo(
     () => ({
       state,
       user,
       permissions,
+      access,
+      isLoggingIn,
       dispatch,
       login,
       logout,
       refresh,
     }),
-    [state, dispatch, login, logout, refresh, permissions],
+    [state, dispatch, login, logout, refresh, permissions, access, user, isLoggingIn],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

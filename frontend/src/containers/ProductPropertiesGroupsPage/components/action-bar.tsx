@@ -1,8 +1,8 @@
 import { Plus } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
 
 import { useLanguageQuery, useProductPropertyOptions } from '@/api/hooks'
-import { AsyncSelect, PermissionGate } from '@/components'
+import { AsyncSelectNew } from '@/components/AsyncSelectNew'
+
 import {
   Button,
   Checkbox,
@@ -21,24 +21,24 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui'
-import { useProductPropertiesGroupsContext } from '@/contexts'
+import { useAuthContext } from '@/contexts'
+import { hasPermission } from '@/utils/helpers/permission'
+import { useLocale } from '@/utils/hooks'
+import { useProductPropertiesGroupsContext } from '../context'
 
 export function ActionBar() {
-  const { t, i18n } = useTranslation()
+  const { t, language } = useLocale()
+  const { permissions } = useAuthContext()
   const { isLoading, isEdit, form, submitGroupForm, openModal, closeModal, isModalOpen } = useProductPropertiesGroupsContext()
 
-  const { data: { languages = [] } = {} } = useLanguageQuery(
-    { pagination: { full: true } },
-    { options: {
-      select: response => ({
-        languages: response.data.languages,
-      }),
-    } },
-  )
+  const canCreate = hasPermission(permissions, 'productPropertyGroup.create')
+  const canEdit = hasPermission(permissions, 'productPropertyGroup.edit')
+  const canOpenForm = canCreate || canEdit
 
-  const onSubmit = (values) => {
-    submitGroupForm(values)
-  }
+  const { languages = [] } = useLanguageQuery(
+    { pagination: { full: true } },
+    { options: { placeholderData: prevData => prevData } },
+  )
 
   const loadProductPropertiesOptions = useProductPropertyOptions()
 
@@ -50,14 +50,16 @@ export function ActionBar() {
       </div>
       <div className="flex items-center flex-wrap gap-2">
 
-        <PermissionGate permission={['product-properties-groups.create']}>
+        {canOpenForm && (
           <Sheet open={isModalOpen} onOpenChange={closeModal}>
-            <SheetTrigger asChild>
-              <Button onClick={() => openModal()} disabled={isLoading}>
-                <Plus />
-                {t('page.product-properties-groups.button.create')}
-              </Button>
-            </SheetTrigger>
+            {canCreate && (
+              <SheetTrigger asChild>
+                <Button onClick={() => openModal()} disabled={isLoading}>
+                  <Plus />
+                  {t('page.product-properties-groups.button.create')}
+                </Button>
+              </SheetTrigger>
+            )}
             <SheetContent className="sm:max-w-xl w-full overflow-y-auto" side="right">
               <SheetHeader>
                 <SheetTitle>{t(`page.product-properties-groups.form.title.${isEdit ? 'edit' : 'create'}`)}</SheetTitle>
@@ -67,7 +69,10 @@ export function ActionBar() {
               </SheetHeader>
               <div className="w-full pb-4 px-4">
                 <Form {...form}>
-                  <form className="w-full space-y-1" onSubmit={form.handleSubmit(onSubmit)}>
+                  <form
+                    className="w-full space-y-1"
+                    onSubmit={(e) => { void form.handleSubmit(submitGroupForm)(e) }}
+                  >
                     {languages.map(language => (
                       <FormField
                         control={form.control}
@@ -100,22 +105,22 @@ export function ActionBar() {
                     ))}
                     <FormField
                       control={form.control}
-                      name="productProperties"
+                      name="productPropertyIds"
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel>{t('page.product-properties-groups.form.productProperties')}</FormLabel>
                           <FormControl>
-                            <AsyncSelect
-                              fetcher={loadProductPropertiesOptions}
-                              renderOption={e => e.names[i18n.language]}
-                              getDisplayValue={e => e.names[i18n.language]}
+                            <AsyncSelectNew
+                              loadOptions={loadProductPropertiesOptions}
+                              renderOption={e => e.names[language]}
+                              getDisplayValue={e => e.names[language]}
                               getOptionValue={e => e.id}
-                              width="100%"
                               className="w-full"
-                              name="productProperties"
+                              name="productPropertyIds"
                               value={field.value}
                               onChange={field.onChange}
                               multi
+                              searchable
                               disabled={isLoading}
                             />
                           </FormControl>
@@ -184,7 +189,7 @@ export function ActionBar() {
               </div>
             </SheetContent>
           </Sheet>
-        </PermissionGate>
+        )}
       </div>
     </div>
   )

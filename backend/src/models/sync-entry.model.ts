@@ -1,8 +1,10 @@
-import type { SyncEntry } from '../types/sync-entry.type'
+import type { HydratedDocument } from 'mongoose'
+import type { SyncEntryDB } from '@/types/'
 import mongoose, { Schema } from 'mongoose'
 import { v4 as uuidv4 } from 'uuid'
+import { uuidValidator } from '@/utils/'
 
-import { uuidValidator } from '../utils/uuidValidator'
+type SyncEntryDoc = HydratedDocument<SyncEntryDB>
 
 const SyncEntrySchema: Schema = new Schema(
   {
@@ -14,21 +16,19 @@ const SyncEntrySchema: Schema = new Schema(
     sourceType: {
       type: String,
       required: true,
-      index: true,
     },
     sourceId: {
       type: String,
       required: true,
-      index: true,
     },
-    site: {
+    siteId: {
       type: String,
       ref: 'site',
-      default: [],
+      required: true,
     },
-    externalId: {
-      type: String,
-      default: null,
+    externalIds: {
+      type: [String],
+      default: [],
     },
     status: {
       type: String,
@@ -54,4 +54,10 @@ SyncEntrySchema.set('toJSON', {
   },
 })
 
-export const SyncEntryModel = mongoose.model<SyncEntry>('sync-entry', SyncEntrySchema)
+SyncEntrySchema.index({ sourceType: 1, sourceId: 1 })
+SyncEntrySchema.index({ siteId: 1, sourceType: 1, sourceId: 1 }, { unique: true })
+SyncEntrySchema.index({ siteId: 1 })
+SyncEntrySchema.index({ externalIds: 1 })
+SyncEntrySchema.index({ status: 1 })
+
+export const SyncEntryModel = mongoose.model<SyncEntryDoc>('sync-entry', SyncEntrySchema)

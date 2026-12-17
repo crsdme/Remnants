@@ -1,7 +1,11 @@
-import type { WarehouseTransaction, WarehouseTransactionItem } from '../types/warehouse-transaction.type'
+import type { HydratedDocument } from 'mongoose'
+import type { WarehouseTransactionDB, WarehouseTransactionItemDB } from '@/types/'
 import mongoose, { Schema } from 'mongoose'
 import { v4 as uuidv4 } from 'uuid'
-import { CounterModel } from './counter.model'
+import { CounterModel } from '@/models/'
+import { uuidValidator } from '@/utils/'
+
+type WarehouseTransactionDoc = HydratedDocument<WarehouseTransactionDB>
 
 const WarehouseTransactionSchema: Schema = new Schema(
   {
@@ -18,12 +22,12 @@ const WarehouseTransactionSchema: Schema = new Schema(
       enum: ['in', 'out', 'transfer'],
       required: true,
     },
-    fromWarehouse: {
+    fromWarehouseId: {
       type: String,
       default: null,
       ref: 'Warehouse',
     },
-    toWarehouse: {
+    toWarehouseId: {
       type: String,
       default: null,
       ref: 'Warehouse',
@@ -31,6 +35,15 @@ const WarehouseTransactionSchema: Schema = new Schema(
     requiresReceiving: {
       type: Boolean,
       default: true,
+    },
+    sourceModel: {
+      type: String,
+      enum: ['procurement', null],
+      default: null,
+    },
+    sourceId: {
+      type: String,
+      default: null,
     },
     status: {
       type: String,
@@ -56,6 +69,10 @@ const WarehouseTransactionSchema: Schema = new Schema(
       ref: 'User',
       default: null,
     },
+    removed: {
+      type: Boolean,
+      default: false,
+    },
     comment: {
       type: String,
       default: '',
@@ -68,7 +85,14 @@ const WarehouseTransactionSchema: Schema = new Schema(
   { timestamps: true },
 )
 
+type WarehouseTransactionItemDoc = HydratedDocument<WarehouseTransactionItemDB>
+
 const WarehouseTransactionItemSchema: Schema = new Schema({
+  _id: {
+    type: String,
+    default: uuidv4,
+    validate: uuidValidator,
+  },
   transactionId: {
     type: String,
     required: true,
@@ -88,6 +112,15 @@ const WarehouseTransactionItemSchema: Schema = new Schema({
     type: Number,
     default: 0,
   },
+  minorPurchasePrice: {
+    type: Number,
+    default: 0,
+  },
+  purchaseCurrencyId: {
+    type: String,
+    default: null,
+    ref: 'Currency',
+  },
 })
 
 WarehouseTransactionSchema.set('toJSON', {
@@ -99,20 +132,29 @@ WarehouseTransactionSchema.set('toJSON', {
   },
 })
 
-WarehouseTransactionSchema.pre('save', async function (next) {
-  const doc = this as any
-
-  if (doc.isNew && !doc.seq) {
+WarehouseTransactionSchema.pre('save', async function (this: WarehouseTransactionDoc, next) {
+  if (this.isNew && !this.seq) {
     const counter = await CounterModel.findByIdAndUpdate(
       'warehouse-transactions',
       { $inc: { seq: 1 } },
       { new: true, upsert: true },
     )
-    doc.seq = counter.seq
+    this.seq = counter.seq
   }
 
   next()
 })
 
-export const WarehouseTransactionModel = mongoose.model<WarehouseTransaction>('warehouse-transaction', WarehouseTransactionSchema)
-export const WarehouseTransactionItemModel = mongoose.model<WarehouseTransactionItem>('warehouse-transaction-item', WarehouseTransactionItemSchema)
+WarehouseTransactionSchema.index({ removed: 1, seq: -1 })
+WarehouseTransactionSchema.index({ status: 1, removed: 1 })
+WarehouseTransactionSchema.index({ fromWarehouseId: 1 })
+WarehouseTransactionSchema.index({ toWarehouseId: 1 })
+WarehouseTransactionSchema.index({ createdAt: -1 })
+WarehouseTransactionSchema.index({ seq: 1 })
+WarehouseTransactionSchema.index({ sourceModel: 1, sourceId: 1 })
+
+WarehouseTransactionItemSchema.index({ transactionId: 1 })
+WarehouseTransactionItemSchema.index({ productId: 1 })
+
+export const WarehouseTransactionModel = mongoose.model<WarehouseTransactionDoc>('warehouse-transaction', WarehouseTransactionSchema)
+export const WarehouseTransactionItemModel = mongoose.model<WarehouseTransactionItemDoc>('warehouse-transaction-item', WarehouseTransactionItemSchema)

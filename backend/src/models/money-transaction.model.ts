@@ -1,7 +1,10 @@
-import type { MoneyTransaction } from '../types/money-transaction.type'
+import type { HydratedDocument } from 'mongoose'
+import type { MoneyTransactionDB } from '@/types'
 import mongoose, { Schema } from 'mongoose'
 import { v4 as uuidv4 } from 'uuid'
-import { CounterModel } from './counter.model'
+import { CounterModel } from '@/models/'
+
+type MoneyTransactionDoc = HydratedDocument<MoneyTransactionDB>
 
 const MoneyTransactionSchema: Schema = new Schema(
   {
@@ -23,6 +26,7 @@ const MoneyTransactionSchema: Schema = new Schema(
         'refund', // возврат
         'investment', // инвестиции
         'purchase', // закупка
+        'procurement', // закупка
       ],
       required: true,
     },
@@ -31,28 +35,28 @@ const MoneyTransactionSchema: Schema = new Schema(
       enum: ['in', 'out'],
       required: true,
     },
-    account: {
+    accountId: {
       type: String,
       required: true,
       ref: 'CashregisterAccount',
     },
-    cashregister: {
+    cashregisterId: {
       type: String,
       required: true,
       ref: 'Cashregister',
     },
-    amount: {
+    minorAmount: {
       type: Number,
       required: true,
-      min: 0,
     },
-    currency: {
+    currencyId: {
       type: String,
+      ref: 'Currency',
       required: true,
     },
     sourceModel: {
       type: String,
-      enum: ['investor', 'order', 'purchase', 'expense', 'manual', null],
+      enum: ['investor', 'order', 'client', 'purchase', 'expense', 'manual', 'procurement', 'supplier', null],
       default: null,
     },
     sourceId: {
@@ -76,6 +80,41 @@ const MoneyTransactionSchema: Schema = new Schema(
       type: Boolean,
       default: false,
     },
+    confirmedBy: {
+      type: String,
+      default: null,
+      ref: 'User',
+    },
+    confirmedAt: {
+      type: Date,
+      default: null,
+    },
+    createdBy: {
+      type: String,
+      default: null,
+      ref: 'User',
+    },
+    cancelled: {
+      type: Boolean,
+      default: false,
+    },
+    cancelledBy: {
+      type: String,
+      default: null,
+      ref: 'User',
+    },
+    cancelledAt: {
+      type: Date,
+      default: null,
+    },
+    minorBalanceBefore: {
+      type: Number,
+      default: null,
+    },
+    minorBalanceAfter: {
+      type: Number,
+      default: null,
+    },
   },
   { timestamps: true },
 )
@@ -89,19 +128,26 @@ MoneyTransactionSchema.set('toJSON', {
   },
 })
 
-MoneyTransactionSchema.pre('save', async function (next) {
-  const doc = this as any
-
-  if (doc.isNew && !doc.seq) {
+MoneyTransactionSchema.pre('save', async function (this: MoneyTransactionDoc, next) {
+  if (this.isNew && !this.seq) {
     const counter = await CounterModel.findByIdAndUpdate(
       'money-transactions',
       { $inc: { seq: 1 } },
       { new: true, upsert: true },
     )
-    doc.seq = counter.seq
+    this.seq = counter.seq
   }
 
   next()
 })
 
-export const MoneyTransactionModel = mongoose.model<MoneyTransaction>('money-transaction', MoneyTransactionSchema)
+MoneyTransactionSchema.index({ cashregisterId: 1, createdAt: -1 })
+MoneyTransactionSchema.index({ accountId: 1, createdAt: -1 })
+MoneyTransactionSchema.index({ sourceModel: 1, sourceId: 1 })
+MoneyTransactionSchema.index({ type: 1, createdAt: -1 })
+MoneyTransactionSchema.index({ transferId: 1 })
+MoneyTransactionSchema.index({ transferId: 1, role: 1 })
+MoneyTransactionSchema.index({ seq: 1 })
+MoneyTransactionSchema.index({ createdAt: -1 })
+
+export const MoneyTransactionModel = mongoose.model<MoneyTransactionDoc>('money-transaction', MoneyTransactionSchema)

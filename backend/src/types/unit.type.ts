@@ -1,129 +1,40 @@
-import type { SUPPORTED_LANGUAGES_TYPE } from '../config/constants'
-import type { Code, DateRange, IdType, LanguageString, Message, Pagination, Sorter, Status } from './common.type'
+import type {
+  UnitDTO,
+} from '@remnant/shared'
+import type { z } from 'zod'
+import type { unitDBSchema } from '../schemas'
+import {
+  createUnitSchema,
+  editUnitSchema,
+  getUnitSchema,
+  removeUnitSchema,
+} from '@remnant/shared'
 
-export interface Unit {
-  id: IdType
-  names: LanguageString
-  symbols: LanguageString
-  priority: number
-  active: boolean
-  removed: boolean
-  createdAt: Date
-  updatedAt: Date
+export type UnitDB = z.infer<typeof unitDBSchema>
+
+export type GetUnitsPayload = z.output<typeof getUnitSchema>
+export function parseGetUnits(x: unknown): GetUnitsPayload {
+  return getUnitSchema.parse(x)
 }
 
-export interface getUnitsResult {
-  status: Status
-  code: Code
-  message: Message
-  units: Unit[]
-  unitsCount: number
+export type CreateUnitPayload = z.output<typeof createUnitSchema>
+export function parseCreateUnit(x: unknown): CreateUnitPayload {
+  return createUnitSchema.parse(x)
 }
 
-export interface getUnitsFilters {
-  names: string
-  symbols: string
-  language: SUPPORTED_LANGUAGES_TYPE
-  active: boolean[]
-  priority: number
-  createdAt: DateRange
-  updatedAt: DateRange
+export type EditUnitPayload = z.output<typeof editUnitSchema>
+export function parseEditUnit(x: unknown): EditUnitPayload {
+  return editUnitSchema.parse(x)
 }
 
-export interface getUnitsSorters {
-  names: Sorter
-  symbols: Sorter
-  active: Sorter
-  priority: Sorter
-  updatedAt: Sorter
-  createdAt: Sorter
+export type RemoveUnitsPayload = z.output<typeof removeUnitSchema>
+export function parseRemoveUnits(x: unknown): RemoveUnitsPayload {
+  return removeUnitSchema.parse(x)
 }
 
-export interface getUnitsParams {
-  filters?: Partial<getUnitsFilters>
-  sorters?: Partial<getUnitsSorters>
-  pagination?: Partial<Pagination>
-}
+export type GetUnitsRepoPayload = GetUnitsPayload
+export interface GetUnitsRepoResult { items: UnitDTO[], total: number, page: number, pageSize: number }
 
-export interface createUnitsResult {
-  status: Status
-  code: Code
-  message: Message
-  unit: Unit
-}
+export type CreateUnitRepoPayload = CreateUnitPayload
 
-export interface createUnitParams {
-  names: LanguageString
-  symbols: LanguageString
-  priority: number
-  active?: boolean
-}
-
-export interface editUnitResult {
-  status: Status
-  code: Code
-  message: Message
-  unit: Unit
-}
-
-export interface editUnitParams {
-  id: IdType
-  names: LanguageString
-  symbols: LanguageString
-  priority: number
-  active?: boolean
-}
-
-export interface removeUnitsResult {
-  status: Status
-  code: Code
-  message: Message
-}
-
-export interface removeUnitsParams {
-  ids: IdType[]
-}
-
-export interface batchUnitsResult {
-  status: Status
-  code: Code
-  message: Message
-}
-
-export interface batchUnitsParams {
-  ids: IdType[]
-  filters: {
-    names: LanguageString
-    symbols: LanguageString
-    language: SUPPORTED_LANGUAGES_TYPE
-    active: boolean[]
-    priority: number
-    createdAt: DateRange
-    updatedAt: DateRange
-  }
-  params: {
-    column: string
-    value: string | number | boolean | Record<string, string>
-  }[]
-}
-
-export interface importUnitsResult {
-  status: Status
-  code: Code
-  message: Message
-  unitIds: any[]
-}
-
-export interface importUnitsParams {
-  file: Express.Multer.File
-}
-
-export interface duplicateUnitResult {
-  status: Status
-  code: Code
-  message: Message
-}
-
-export interface duplicateUnitParams {
-  ids: IdType[]
-}
+export type EditUnitRepoPayload = EditUnitPayload

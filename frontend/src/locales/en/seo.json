@@ -2,6 +2,9 @@
   "title.page.login": "Login - Remnant",
   "description.page.login": "Login to Remnant application",
 
+  "title.page.audit-logs": "Audit logs - Remnant",
+  "description.page.audit-logs": "Manage audit logs in Remnant",
+
   "title.page.currencies": "Currencies - Remnant",
   "description.page.currencies": "Manage currencies in Remnant application",
 
@@ -10,6 +13,9 @@
 
   "title.page.users": "Users - Remnant",
   "description.page.users": "Manage users in Remnant application",
+
+  "title.page.profile": "Profile - Remnant",
+  "description.page.profile": "Employee profile, shifts and payroll",
 
   "title.page.languages": "Languages - Remnant",
   "description.page.languages": "Manage languages in Remnant application",
@@ -29,17 +35,32 @@
   "title.page.products": "Products - Remnant",
   "description.page.products": "Manage products in Remnant application",
 
+  "title.page.productsImport": "Import products - Remnant",
+  "description.page.productsImport": "Preview and import products into Remnant",
+
   "title.page.product-properties": "Product properties - Remnant",
   "description.page.product-properties": "Manage product properties in Remnant",
 
   "title.page.product-properties-groups": "Product properties groups - Remnant",
   "description.page.product-properties-groups": "Manage product properties groups in Remnant",
 
+  "title.page.stores": "Stores - Remnant",
+  "description.page.stores": "Manage stores in Remnant",
+
+  "title.page.storeTeamCalendar": "Store team calendar - Remnant",
+  "description.page.storeTeamCalendar": "Team shifts calendar by store in Remnant",
+
   "title.page.warehouses": "Warehouses - Remnant",
   "description.page.warehouses": "Manage warehouses in Remnant",
 
   "title.page.barcodes": "Barcodes - Remnant",
   "description.page.barcodes": "Manage barcodes in Remnant",
+
+  "title.page.barcode-create": "Create Barcode - Remnant",
+  "description.page.barcode-create": "Create a new barcode in Remnant",
+
+  "title.page.barcode-edit": "Edit Barcode - Remnant",
+  "description.page.barcode-edit": "Edit an existing barcode in Remnant",
 
   "title.page.money-transactions": "Money Transactions - Remnant",
   "description.page.money-transactions": "Manage money transactions in Remnant",
@@ -52,9 +73,16 @@
 
   "title.page.warehouse-transactions": "Warehouse Transactions - Remnant",
   "description.page.warehouse-transactions": "Manage warehouse transactions in Remnant",
+  "title.page.warehouse-transaction-receive": "Receive Warehouse Transaction - Remnant",
+  "description.page.warehouse-transaction-receive": "Receive warehouse transaction in Remnant",
+  "title.page.warehouse-transaction-view": "View Warehouse Transaction - Remnant",
+  "description.page.warehouse-transaction-view": "View warehouse transaction in Remnant",
 
   "title.page.order-statuses": "Order Statuses - Remnant",
   "description.page.order-statuses": "Manage order statuses in Remnant",
+
+  "title.page.product-stock-statuses": "Product Stock Statuses - Remnant",
+  "description.page.product-stock-statuses": "Manage product stock statuses in Remnant",
 
   "title.page.order-sources": "Order Sources - Remnant",
   "description.page.order-sources": "Manage order sources in Remnant",
@@ -84,5 +112,50 @@
   "description.page.expense-categories": "Manage expense categories in Remnant",
 
   "title.page.expenses": "Expenses - Remnant",
-  "description.page.expenses": "Manage expenses in Remnant"
+  "description.page.expenses": "Manage expenses in Remnant",
+
+  "title.page.inventories": "Inventories - Remnant",
+  "description.page.inventories": "Manage inventories in Remnant",
+
+  "title.page.create-inventory": "Create Inventory - Remnant",
+  "description.page.create-inventory": "Create inventory in Remnant",
+
+  "title.page.edit-inventory": "Edit Inventory - Remnant",
+  "description.page.edit-inventory": "Edit inventory in Remnant",
+
+  "title.page.view-inventory": "View Inventory - Remnant",
+  "description.page.view-inventory": "View inventory in Remnant",
+
+  "title.page.order-statistic": "Order Statistic - Remnant",
+  "description.page.order-statistic": "Order statistic in Remnant",
+
+  "title.page.balances": "Balances - Remnant",
+  "description.page.balances": "Manage balances in Remnant",
+
+  "title.page.suppliers": "Suppliers - Remnant",
+  "description.page.suppliers": "Manage suppliers in Remnant",
+
+  "title.page.procurements": "Procurements - Remnant",
+  "description.page.procurements": "Manage procurements in Remnant",
+
+  "title.page.procurement.pay": "Pay Procurement - Remnant",
+  "description.page.procurement.pay": "Pay procurement in Remnant",
+
+  "title.page.sites": "Sites - Remnant",
+  "description.page.sites": "Manage sites in Remnant",
+  "title.page.sites.sync": "Site sync - Remnant",
+  "description.page.sites.sync": "Map products, categories, attributes and languages with the site",
+
+  "title.page.procurement.create": "Create Procurement - Remnant",
+  "description.page.procurement.create": "Create procurement in Remnant",
+  "title.page.procurement.accept": "Receive Procurement - Remnant",
+  "description.page.procurement.accept": "Receive procurement in Remnant",
+  "title.page.procurement.view": "View Procurement - Remnant",
+  "description.page.procurement.view": "View procurement in Remnant",
+  "title.page.procurement.edit": "Edit Procurement - Remnant",
+  "description.page.procurement.edit": "Edit draft procurement in Remnant",
+  "title.page.supplier.view": "Supplier - Remnant",
+  "description.page.supplier.view": "Supplier debt and payments in Remnant",
+  "title.page.client.view": "Client - Remnant",
+  "description.page.client.view": "Client debt and payments in Remnant"
 }

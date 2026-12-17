@@ -1,1001 +1,1637 @@
-import type { RequestUser } from '../types/common.type'
-import type * as OrderTypes from '../types/order.type'
+import type {
+  AuthUser,
+  CreateOrderResponse,
+  CreateOrderShipmentResponse,
+  DeliveryStatusMap,
+  EditOrderResponse,
+  GetOrderDetailsResponse,
+  GetOrderItemsResponse,
+  GetOrderPaymentsResponse,
+  GetOrdersResponse,
+  OrderDeliveryDTO,
+  PayOrderResponse,
+  PipeableDocument,
+  PrintDraftInvoiceOrderResponse,
+  PrintInvoiceOrderResponse,
+  PrintOrderLabelOrderResponse,
+  RemoveOrdersResponse,
+  SyncOrderShipmentsResponse,
+} from '@remnant/shared'
+import type { ClientSession } from 'mongoose'
+import type {
+  CreateOrderPayload,
+  CreateOrderShipmentPayload,
+  EditOrderPayload,
+  GetOrderDetailsPayload,
+  GetOrderItemsPayload,
+  GetOrderPaymentsPayload,
+  GetOrdersPayload,
+  PayOrderPayload,
+  PrintDraftInvoiceOrderPayload,
+  PrintInvoiceOrderPayload,
+  PrintOrderLabelOrderPayload,
+  PrintOrderShipmentLabelPayload,
+  RemoveOrdersPayload,
+  SyncOrderShipmentsPayload,
+} from '@/types'
+import { Buffer } from 'node:buffer'
+import path from 'node:path'
+import { DELIVERY_STATUS_MAP_SETTING_KEY, DELIVERY_TRACKING_INTERVAL_SETTING_KEY, deliveryServiceCredentialsSchema, deliveryStatusMapSchema, orderDeliverySchema, parseDeliveryTrackingIntervalMs, toMinorType } from '@remnant/shared'
+import mongoose from 'mongoose'
+import PDFDocument from 'pdfkit'
 import { v4 as uuidv4 } from 'uuid'
-import { STORAGE_URLS } from '../config/constants'
-import { OrderItemModel, OrderModel, OrderPaymentModel, ProductModel } from '../models'
-import { HttpError } from '../utils/httpError'
-import { buildQuery, buildSortQuery } from '../utils/queryBuilder'
-import * as AutomationService from './automation.service'
-import * as CashregisterService from './cashregister.service'
-import * as ExchangeRateService from './currency.service'
-import * as MoneyTransactionService from './money-transaction.service'
-import * as OrderPaymentService from './order-payment.service'
-import * as QuantityService from './quantity.service'
-// import * as UserService from './user.service'
+import { STORAGE_PATHS } from '@/config/constants'
+import { getDeliveryCarrierAdapter } from '@/integrations/delivery'
+import { mapOrderItemPopulatedToDTO, mapOrderPaymentRepoToDTO, mapOrderPopulatedToDTO } from '@/mappers'
+import { OrderStatusModel } from '@/models'
+import * as CurrencyRepo from '@/repositories/currencies.repo'
+import * as DeliveryServicesRepo from '@/repositories/delivery-services.repo'
+import * as OrderRepository from '@/repositories/order.repo'
+import * as PaymentApplicationRepo from '@/repositories/payment-application.repo'
+import * as ProductsRepository from '@/repositories/products.repo'
+import * as SettingRepo from '@/repositories/setting.repo'
+import * as StoreRepo from '@/repositories/store.repo'
+import * as UserAccessRepo from '@/repositories/user-access.repo'
+import * as AuditLogsService from '@/services/audit-logs.service'
+import * as AutomationService from '@/services/automation.service'
+import * as ExchangeRateService from '@/services/currency.service'
+import { weightedMinorUnitCostInCurrency } from '@/services/fifo.utils'
+import * as MoneyTransactionService from '@/services/money-transaction.service'
+import * as Settlement from '@/services/settlement.service'
+import * as StockLedger from '@/services/stock-ledger.service'
+import * as UserService from '@/services/user.service'
+import { parseGetCurrency, parseGetOrderItems, parseGetOrderPayments, parseGetOrders } from '@/types/'
+import {
+  assertAccountCapability,
+  assertEntityCapability,
+  assertScopeAccess,
+  decodeUploadFilename,
+  drawHr,
+  getEntityIdsForUser,
+  getHardcodeData,
+  getInvoiceProductPrice,
+  getScopeIdsForUser,
+  HttpError,
+  restrictScopeIds,
+} from '@/utils'
+import { fromMinor, toMinor } from '@/utils/money'
 
-export async function get(payload: OrderTypes.getOrdersParams): Promise<OrderTypes.getOrdersResult> {
-  const { current = 1, pageSize = 10 } = payload.pagination || {}
+type PDFDoc = PDFKit.PDFDocument
 
-  const {
-    ids = [],
-    seq = '',
-    warehouse = '',
-    deliveryService = '',
-    orderSource = '',
-    orderStatus = '',
-    orderPayments = '',
-    client = '',
-    comment = '',
-    createdBy = '',
-    confirmedBy = '',
-    removedBy = '',
-    createdAt = {
-      from: undefined,
-      to: undefined,
-    },
-    updatedAt = {
-      from: undefined,
-      to: undefined,
-    },
-  } = payload.filters || {}
+export async function get({ payload, user }: { payload: GetOrdersPayload, user: AuthUser }): Promise<GetOrdersResponse> {
+  const hasProfitPermission = await UserService.checkPermission('order.profit', user.id)
+  const access = await UserAccessRepo.getScopesByUserId(user.id)
 
-  let orderStatusQuery = orderStatus
-
-  if (orderStatus === 'all')
-    orderStatusQuery = ''
-
-  const filterRules = {
-    _id: { type: 'array' },
-    seq: { type: 'number' },
-    warehouse: { type: 'string' },
-    deliveryService: { type: 'string' },
-    orderSource: { type: 'string' },
-    orderStatus: { type: 'string' },
-    orderPayments: { type: 'string' },
-    client: { type: 'string' },
-    comment: { type: 'string' },
-    createdBy: { type: 'string' },
-    removedBy: { type: 'string' },
-    createdAt: { type: 'dateRange' },
-    updatedAt: { type: 'dateRange' },
-  } as const
-
-  const query = buildQuery({
-    filters: {
-      _id: ids,
-      seq,
-      warehouse,
-      deliveryService,
-      orderSource,
-      orderStatus: orderStatusQuery,
-      orderPayments,
-      client,
-      comment,
-      createdBy,
-      confirmedBy,
-      removedBy,
-      createdAt,
-      updatedAt,
-    },
-    rules: filterRules,
-    removed: false,
-  })
-
-  const sorters = buildSortQuery(payload.sorters || {}, { seq: -1 })
-
-  const pipeline = [
-    {
-      $match: query,
-    },
-    {
-      $sort: sorters,
-    },
-    {
-      $lookup: {
-        from: 'clients',
-        localField: 'client',
-        foreignField: '_id',
-        as: 'client',
-      },
-    },
-    {
-      $lookup: {
-        from: 'delivery-services',
-        localField: 'deliveryService',
-        foreignField: '_id',
-        as: 'deliveryService',
-      },
-    },
-    {
-      $lookup: {
-        from: 'order-sources',
-        localField: 'orderSource',
-        foreignField: '_id',
-        as: 'orderSource',
-      },
-    },
-    {
-      $lookup: {
-        from: 'order-statuses',
-        localField: 'orderStatus',
-        foreignField: '_id',
-        as: 'orderStatus',
-      },
-    },
-    {
-      $lookup: {
-        from: 'warehouses',
-        localField: 'warehouse',
-        foreignField: '_id',
-        as: 'warehouse',
-      },
-    },
-    {
-      $lookup: {
-        from: 'order-payments',
-        localField: 'orderPayments',
-        foreignField: '_id',
-        as: 'orderPayments',
-      },
-    },
-    {
-      $lookup: {
-        from: 'order-items',
-        localField: '_id',
-        foreignField: 'order',
-        as: 'orderItems',
-      },
-    },
-    {
-      $addFields: {
-        orderItems: {
-          $filter: {
-            input: '$orderItems',
-            as: 'item',
-            cond: { $ne: ['$$item.removed', true] },
-          },
-        },
-      },
-    },
-    {
-      $addFields: {
-        totals: {
-          $map: {
-            input: {
-              $reduce: {
-                input: '$orderItems',
-                initialValue: [],
-                in: {
-                  $let: {
-                    vars: {
-                      existing: {
-                        $filter: {
-                          input: '$$value',
-                          cond: { $eq: ['$$this.currency', '$$this.currency'] },
-                        },
-                      },
-                      currentItem: '$$this',
-                      totalPrice: {
-                        $round: [
-                          {
-                            $multiply: [
-                              '$$this.quantity',
-                              {
-                                $let: {
-                                  vars: {
-                                    basePrice: '$$this.price',
-                                    discountAmount: { $ifNull: ['$$this.discountAmount', 0] },
-                                    discountPercent: { $ifNull: ['$$this.discountPercent', 0] },
-                                  },
-                                  in: {
-                                    $cond: [
-                                      { $gt: ['$$discountPercent', 0] },
-                                      {
-                                        $subtract: [
-                                          '$$basePrice',
-                                          {
-                                            $divide: [
-                                              { $multiply: ['$$basePrice', '$$discountPercent'] },
-                                              100,
-                                            ],
-                                          },
-                                        ],
-                                      },
-                                      { $subtract: ['$$basePrice', '$$discountAmount'] },
-                                    ],
-                                  },
-                                },
-                              },
-                            ],
-                          },
-                          2,
-                        ],
-                      },
-                    },
-                    in: {
-                      $cond: [
-                        {
-                          $gt: [
-                            {
-                              $size: {
-                                $filter: {
-                                  input: '$$value',
-                                  as: 'val',
-                                  cond: { $eq: ['$$val.currency', '$$this.currency'] },
-                                },
-                              },
-                            },
-                            0,
-                          ],
-                        },
-                        {
-                          $map: {
-                            input: '$$value',
-                            as: 'val',
-                            in: {
-                              $cond: [
-                                { $eq: ['$$val.currency', '$$this.currency'] },
-                                {
-                                  currency: '$$val.currency',
-                                  total: { $add: ['$$val.total', '$$totalPrice'] },
-                                },
-                                '$$val',
-                              ],
-                            },
-                          },
-                        },
-                        {
-                          $concatArrays: [
-                            '$$value',
-                            [{ currency: '$$this.currency', total: '$$totalPrice' }],
-                          ],
-                        },
-                      ],
-                    },
-                  },
-                },
-              },
-            },
-            as: 'item',
-            in: '$$item',
-          },
-        },
-      },
-    },
-    {
-      $addFields: {
-        client: { $arrayElemAt: ['$client', 0] },
-        deliveryService: { $arrayElemAt: ['$deliveryService', 0] },
-        orderSource: { $arrayElemAt: ['$orderSource', 0] },
-        orderStatus: { $arrayElemAt: ['$orderStatus', 0] },
-        warehouse: { $arrayElemAt: ['$warehouse', 0] },
-      },
-    },
-    {
-      $project: {
-        _id: 0,
-        id: '$_id',
-        seq: 1,
-        client: { id: '$client._id', name: 1, lastName: 1, middleName: 1, phones: 1, emails: 1 },
-        deliveryService: { id: '$deliveryService._id', names: 1, type: 1, color: 1 },
-        orderSource: { id: '$orderSource._id', names: 1, type: 1, color: 1 },
-        orderStatus: { id: '$orderStatus._id', names: 1, type: 1, color: 1, isLocked: 1 },
-        warehouse: { id: '$warehouse._id', names: 1 },
-        totals: 1,
-        orderPayments: 1,
-        comment: 1,
-        createdAt: 1,
-        updatedAt: 1,
-        createdBy: 1,
-        confirmedBy: 1,
-        removedBy: 1,
-      },
-    },
-    {
-      $facet: {
-        orders: [
-          { $skip: (current - 1) * pageSize },
-          { $limit: pageSize },
-        ],
-        totalCount: [
-          { $count: 'count' },
-        ],
-      },
-    },
-  ]
-
-  const ordersRaw = await OrderModel.aggregate(pipeline).exec()
-
-  const orders = ordersRaw[0].orders
-  const ordersCount = ordersRaw[0].totalCount[0]?.count || 0
-
-  for (const order of orders) {
-    const orderItems = await getItems({ filters: { order: order.id } })
-    order.items = orderItems.orderItems
-
-    const orderPayments = await getOrderPayments({ filters: { order: order.id } })
-    order.payments = orderPayments.orderPayments
+  let warehouseIds = getEntityIdsForUser(access, 'warehouses', user)
+  if (payload.filters?.storeId != null && payload.filters.storeId !== '') {
+    assertScopeAccess(access, 'storeIds', payload.filters.storeId, {
+      isAdmin: user.permissions.includes('other.admin'),
+    })
+    const resources = await StoreRepo.getResourceIds(payload.filters.storeId)
+    if (!resources)
+      throw new HttpError(404, 'Store not found', 'STORE_NOT_FOUND')
+    warehouseIds = restrictScopeIds(warehouseIds, resources.warehouseIds)
   }
 
-  return { status: 'success', code: 'ORDERS_FETCHED', message: 'Orders fetched', orders, ordersCount }
-}
-
-export async function getItems(payload: OrderTypes.getOrderItemsParams): Promise<OrderTypes.getOrderItemsResult> {
-  const { current = 1, pageSize = 10 } = payload.pagination || {}
-
-  const {
-    order,
-  } = payload.filters || {}
-
-  const filterRules = {
-    order: { type: 'string' },
-  } as const
-
-  const query = buildQuery({
-    filters: { order },
-    rules: filterRules,
+  const { items, total, page, pageSize } = await OrderRepository.list({
+    payload: {
+      filters: payload.filters,
+      pagination: payload.pagination,
+      sorters: payload.sorters,
+      hasProfitPermission,
+    },
+    options: {
+      warehouseIds,
+      deliveryServiceIds: getScopeIdsForUser(access, 'deliveryServiceIds', user),
+      orderSourceIds: getScopeIdsForUser(access, 'orderSourceIds', user),
+      orderStatusIds: getScopeIdsForUser(access, 'orderStatusIds', user),
+    },
   })
 
-  const pipeline = [
-    {
-      $match: query,
-    },
-    {
-      $lookup: {
-        from: 'currencies',
-        localField: 'currency',
-        foreignField: '_id',
-        as: 'currency',
+  return {
+    status: 'success',
+    code: 'ORDERS_FETCHED',
+    message: 'Orders fetched',
+    data: {
+      items: items.map(mapOrderPopulatedToDTO),
+      pagination: {
+        page,
+        pageSize,
+        total,
       },
     },
-    {
-      $lookup: {
-        from: 'products',
-        let: { productId: '$product' },
-        pipeline: [
-          { $match: { $expr: { $eq: ['$_id', '$$productId'] } } },
-          { $unwind: { path: '$productProperties', preserveNullAndEmptyArrays: true } },
-          {
-            $lookup: {
-              from: 'product-properties',
-              localField: 'productProperties._id',
-              foreignField: '_id',
-              as: 'productProperties.data',
-            },
-          },
-          {
-            $lookup: {
-              from: 'product-property-options',
-              localField: 'productProperties.value',
-              foreignField: '_id',
-              as: 'productProperties.optionData',
-            },
-          },
-          {
-            $lookup: {
-              from: 'product-property-options',
-              let: { valueArr: '$productProperties.value' },
-              pipeline: [
-                {
-                  $match: {
-                    $expr: {
-                      $in: [
-                        '$_id',
-                        {
-                          $cond: [
-                            { $isArray: ['$$valueArr'] },
-                            '$$valueArr',
-                            [{ $ifNull: ['$$valueArr', null] }],
-                          ],
-                        },
-                      ],
-                    },
-                  },
-                },
-              ],
-              as: 'productProperties.optionData',
-            },
-          },
-          {
-            $group: {
-              _id: '$_id',
-              doc: { $first: '$$ROOT' },
-              productProperties: { $push: '$productProperties' },
-            },
-          },
-          {
-            $addFields: {
-              'doc.productProperties': '$productProperties',
-            },
-          },
-          {
-            $replaceRoot: {
-              newRoot: '$doc',
-            },
-          },
-          {
-            $lookup: {
-              from: 'currencies',
-              localField: 'currency',
-              foreignField: '_id',
-              as: 'currency',
-            },
-          },
-          {
-            $lookup: {
-              from: 'currencies',
-              localField: 'purchaseCurrency',
-              foreignField: '_id',
-              as: 'purchaseCurrency',
-            },
-          },
-          {
-            $lookup: {
-              from: 'units',
-              localField: 'unit',
-              foreignField: '_id',
-              as: 'unit',
-            },
-          },
-          {
-            $lookup: {
-              from: 'categories',
-              localField: 'categories',
-              foreignField: '_id',
-              as: 'categories',
-            },
-          },
-          {
-            $lookup: {
-              from: 'quantities',
-              localField: 'quantity',
-              foreignField: '_id',
-              as: 'quantity',
-            },
-          },
-          {
-            $lookup: {
-              from: 'product-property-groups',
-              localField: 'productPropertiesGroup',
-              foreignField: '_id',
-              as: 'productPropertiesGroup',
-            },
-          },
-          {
-            $lookup: {
-              from: 'barcodes',
-              localField: 'barcodes',
-              foreignField: '_id',
-              as: 'barcodes',
-            },
-          },
-          {
-            $addFields: {
-              currency: { $arrayElemAt: ['$currency', 0] },
-              purchaseCurrency: { $arrayElemAt: ['$purchaseCurrency', 0] },
-              unit: { $arrayElemAt: ['$unit', 0] },
-              productPropertiesGroup: { $arrayElemAt: ['$productPropertiesGroup', 0] },
-              productProperties: {
-                $map: {
-                  input: '$productProperties',
-                  as: 'prop',
-                  in: {
-                    $mergeObjects: [
-                      '$$prop',
-                      {
-                        id: '$$prop._id',
-                        data: { $arrayElemAt: ['$$prop.data', 0] },
-                        optionData: {
-                          $map: {
-                            input: '$$prop.optionData',
-                            as: 'option',
-                            in: {
-                              $mergeObjects: [
-                                '$$option',
-                                {
-                                  id: '$$option._id',
-                                  names: '$$option.names',
-                                  color: '$$option.color',
-                                },
-                              ],
-                            },
-                          },
-                        },
-                      },
-                    ],
-                  },
-                },
-              },
-              categories: {
-                $map: {
-                  input: '$categories',
-                  as: 'prop',
-                  in: {
-                    $mergeObjects: [
-                      '$$prop',
-                      {
-                        id: '$$prop._id',
-                      },
-                    ],
-                  },
-                },
-              },
-              barcodes: {
-                $map: {
-                  input: '$barcodes',
-                  as: 'barcode',
-                  in: { $mergeObjects: ['$$barcode', { id: '$$barcode._id', code: '$$barcode.code' }] },
-                },
-              },
-            },
-          },
-          {
-            $project: {
-              _id: 0,
-              seq: 1,
-              names: 1,
-              price: 1,
-              currency: { id: '$currency._id', names: 1, symbols: 1 },
-              purchasePrice: 1,
-              purchaseCurrency: { id: '$purchaseCurrency._id', names: 1, symbols: 1 },
-              barcodes: { id: 1, code: 1 },
-              categories: { id: 1, names: 1 },
-              unit: { id: '$unit._id', names: 1, symbols: 1 },
-              quantity: { count: 1, warehouse: 1, status: 1 },
-              images: 1,
-              productProperties: { id: 1, value: 1, data: { names: 1, type: 1, isRequired: 1, showInTable: 1 }, optionData: { id: 1, names: 1, color: 1 } },
-              productPropertiesGroup: { id: '$productPropertiesGroup._id', names: 1 },
-              createdAt: 1,
-              updatedAt: 1,
-              id: '$_id',
-            },
-          },
-        ],
-        as: 'product',
-      },
-    },
-    {
-      $addFields: {
-        product: {
-          $first: '$product',
-        },
-        currency: { $arrayElemAt: ['$currency', 0] },
-      },
-    },
-    {
-      $project: {
-        _id: 0,
-        id: '$_id',
-        product: 1,
-        quantity: 1,
-        price: 1,
-        currency: { id: '$currency._id', names: 1, symbols: 1 },
-        discountAmount: 1,
-        discountPercent: 1,
-        transactionId: 1,
-        createdAt: 1,
-      },
-    },
-    {
-      $facet: {
-        orderItems: [
-          { $skip: (current - 1) * pageSize },
-          { $limit: pageSize },
-        ],
-        totalCount: [
-          { $count: 'count' },
-        ],
-      },
-    },
-  ]
-
-  const orderItemsRaw = await OrderItemModel.aggregate(pipeline).exec()
-
-  let orderItems = orderItemsRaw[0].orderItems || []
-  const orderItemsCount = orderItemsRaw[0].totalCount[0]?.count || 0
-
-  orderItems = orderItems.map((item: any) => ({
-    ...item,
-    product: {
-      ...item.product,
-      images: item.product.images.map((image: any) => ({
-        id: image._id,
-        path: `${STORAGE_URLS.productImages}/${image.filename}`,
-        filename: image.filename,
-        name: image.name,
-        type: image.type,
-      })),
-    },
-  }))
-
-  return { status: 'success', code: 'ORDER_ITEMS_FETCHED', message: 'Order items fetched', orderItems, orderItemsCount }
+  }
 }
 
-export async function getOrderPayments(payload: OrderTypes.getOrderPaymentsParams): Promise<OrderTypes.getOrderPaymentsResult> {
-  const { current = 1, pageSize = 10 } = payload.pagination || {}
+export async function getItems({ payload, user }: { payload: GetOrderItemsPayload, user: AuthUser }): Promise<GetOrderItemsResponse> {
+  const hasProfitPermission = await UserService.checkPermission('order.profit', user.id)
 
-  const {
-    order,
-  } = payload.filters || {}
-
-  const filterRules = {
-    order: { type: 'string' },
-  } as const
-
-  const query = buildQuery({
-    filters: { order },
-    rules: filterRules,
+  const { items, total, page, pageSize } = await OrderRepository.listItems({
+    payload: {
+      filters: payload.filters,
+      pagination: payload.pagination,
+      hasProfitPermission,
+    },
   })
 
-  const pipeline = [
-    {
-      $match: query,
-    },
-    {
-      $lookup: {
-        from: 'cashregisters',
-        localField: 'cashregister',
-        foreignField: '_id',
-        as: 'cashregister',
+  return {
+    status: 'success',
+    code: 'ORDER_ITEMS_FETCHED',
+    message: 'Order items fetched',
+    data: {
+      items: items.map(mapOrderItemPopulatedToDTO),
+      pagination: {
+        page,
+        pageSize,
+        total,
       },
     },
-    {
-      $lookup: {
-        from: 'cashregister-accounts',
-        localField: 'cashregisterAccount',
-        foreignField: '_id',
-        as: 'cashregisterAccount',
-      },
-    },
-    {
-      $lookup: {
-        from: 'moneytransactions',
-        localField: 'transaction',
-        foreignField: '_id',
-        as: 'transaction',
-      },
-    },
-    {
-      $lookup: {
-        from: 'currencies',
-        localField: 'currency',
-        foreignField: '_id',
-        as: 'currency',
-      },
-    },
-    {
-      $addFields: {
-        cashregister: { $arrayElemAt: ['$cashregister', 0] },
-        cashregisterAccount: { $arrayElemAt: ['$cashregisterAccount', 0] },
-        transaction: { $arrayElemAt: ['$transaction', 0] },
-        currency: { $arrayElemAt: ['$currency', 0] },
-      },
-    },
-    {
-      $project: {
-        _id: 0,
-        id: '$_id',
-        order: 1,
-        cashregister: { id: '$cashregister._id', names: '$cashregister.names' },
-        cashregisterAccount: { id: '$cashregisterAccount._id', names: '$cashregisterAccount.names' },
-        transaction: { id: '$transaction._id', type: '$transaction.type', amount: '$transaction.amount' },
-        currency: { id: '$currency._id', names: 1, symbols: 1 },
-        amount: 1,
-        paymentStatus: 1,
-        paymentDate: 1,
-        comment: 1,
-        createdAt: 1,
-        updatedAt: 1,
-      },
-    },
-    {
-      $facet: {
-        orderPayments: [
-          { $skip: (current - 1) * pageSize },
-          { $limit: pageSize },
-        ],
-        totalCount: [
-          { $count: 'count' },
-        ],
-      },
-    },
-  ]
+  }
+}
 
-  const orderPaymentsRaw = await OrderPaymentModel.aggregate(pipeline).exec()
+export async function getDetails({ payload, user }: { payload: GetOrderDetailsPayload, user: AuthUser }): Promise<GetOrderDetailsResponse> {
+  const { data: { items: [order] } } = await get({
+    payload: parseGetOrders({ filters: { seq: String(payload.seq) }, pagination: { full: true } }),
+    user,
+  })
 
-  const orderPayments = orderPaymentsRaw[0].orderPayments || []
-  const orderPaymentsCount = orderPaymentsRaw[0].totalCount[0]?.count || 0
+  if (order === null)
+    throw new HttpError(404, 'Order not found', 'ORDER_NOT_FOUND')
+
+  const { data: { items } } = await getItems({
+    payload: parseGetOrderItems({ filters: { order: [order.id] }, pagination: { full: true } }),
+    user,
+  })
+
+  const { data: { items: payments } } = await getOrderPayments({
+    payload: parseGetOrderPayments({ filters: { order: [order.id] }, pagination: { full: true } }),
+  })
+
+  return {
+    status: 'success',
+    code: 'ORDER_DETAILS_FETCHED',
+    message: 'Order details fetched',
+    data: {
+      order,
+      items,
+      payments,
+    },
+  }
+}
+
+export async function getOrderPayments({ payload }: { payload: GetOrderPaymentsPayload }): Promise<GetOrderPaymentsResponse> {
+  const { items, total, page, pageSize } = await OrderRepository.listPayments({ payload })
 
   return {
     status: 'success',
     code: 'ORDER_PAYMENTS_FETCHED',
     message: 'Order payments fetched',
-    orderPayments,
-    orderPaymentsCount,
+    data: {
+      items: items.map(mapOrderPaymentRepoToDTO),
+      pagination: {
+        page,
+        pageSize,
+        total,
+      },
+    },
   }
 }
 
-export async function create(payload: OrderTypes.createOrderParams, user: RequestUser): Promise<OrderTypes.createOrderResult> {
-  const { orderPayments } = payload
-  const createdOrderPayments = []
-  const id = uuidv4()
+export async function create({
+  payload,
+  uploadedFiles = [],
+  user,
+}: {
+  payload: CreateOrderPayload
+  uploadedFiles?: Express.Multer.File[]
+  user: AuthUser
+}): Promise<CreateOrderResponse> {
+  const orderId = uuidv4()
+  const paymentLines = payload.orderPayments.filter((payment): payment is NonNullable<typeof payment> => payment !== undefined)
 
-  if (orderPayments.length > 0) {
-    for (const payment of orderPayments) {
-      const createdOrderPayment = await OrderPaymentService.create({
-        ...payment,
-        order: id,
-        createdBy: user.id.toString(),
-      })
-      createdOrderPayments.push(createdOrderPayment.orderPayment.id)
+  const resolvedFiles = resolveOrderFiles({
+    files: payload.files ?? [],
+    uploadedFilesIds: payload.uploadedFilesIds,
+    uploadedFiles,
+  })
 
-      await MoneyTransactionService.create({
-        type: 'income',
-        direction: 'in',
-        account: payment.cashregisterAccount,
-        cashregister: payment.cashregister,
-        sourceModel: 'order',
-        sourceId: id,
-        currency: payment.currency,
-        amount: payment.amount,
-        description: `Payment for order ${id}`,
-      })
-    }
+  const access = await UserAccessRepo.getScopesByUserId(user.id)
+  const isAdmin = user.permissions.includes('other.admin')
+  assertEntityCapability(access, 'warehouses', payload.warehouse, 'sell', { isAdmin })
+
+  const { items: currencies } = await CurrencyRepo.list(parseGetCurrency({ filters: { active: [true] } }))
+
+  for (const payment of paymentLines) {
+    assertAccountCapability(access, payment.cashregisterAccount, 'sell', { isAdmin })
+    await postOrderCashAndApply({
+      clientId: payload.client,
+      orderId,
+      payment,
+      user,
+    })
   }
 
   for (const item of payload.items) {
-    const product = await ProductModel.findOne({ _id: item.product })
+    const product = await ProductsRepository.findById(item.product)
 
     if (!product)
       throw new HttpError(400, 'Product not found', 'PRODUCT_NOT_FOUND')
 
-    const { profit, exchangeRate } = await calculateProfit({
-      item,
-      purchasePrice: product.purchasePrice,
-      purchaseCurrency: product.purchaseCurrency,
+    const currency = currencies.find(c => c.id === item.currency)
+    const purchaseCurrency = currencies.find(c => c.id === product.purchaseCurrencyId)
+
+    if (!currency || !purchaseCurrency)
+      throw new HttpError(400, 'Currency not found', 'CURRENCY_NOT_FOUND')
+
+    const itemId = uuidv4()
+    const stock = await StockLedger.post({
+      payload: {
+        fromKind: 'warehouse',
+        fromWarehouseId: payload.warehouse,
+        toKind: 'customer',
+        productId: item.product,
+        quantity: item.quantity,
+        documentType: 'order',
+        documentId: orderId,
+        documentItemId: itemId,
+        userId: user.id.toString(),
+      },
     })
 
-    await OrderItemModel.create({
-      ...item,
-      order: id,
-      purchasePrice: product.purchasePrice,
-      purchaseCurrency: product.purchaseCurrency,
-      profit,
-      exchangeRate,
-      createdBy: user.id.toString(),
+    const { purchaseCurrencyId, minorPurchasePrice, exchangeRate, profit } = await cogsFromLayers({
+      layers: stock.layers,
+      saleCurrencyId: item.currency,
+      saleMinorPrice: toMinor(item.price, currency.scale),
+      fallbackMinorPurchasePrice: product.minorPurchasePrice,
+      fallbackPurchaseCurrencyId: product.purchaseCurrencyId,
     })
-    await QuantityService.count({
-      product: item.product,
-      count: -item.quantity,
-      warehouse: payload.warehouse,
-    })
-  }
 
-  const order = await OrderModel.create({ ...payload, _id: id, orderPayments: createdOrderPayments })
-
-  await AutomationService.run({ type: 'order-created', entityId: order.id, user })
-
-  return { status: 'success', code: 'ORDER_CREATED', message: 'Order created', order }
-}
-
-export async function payOrder(payload: OrderTypes.payOrderParams, user: RequestUser): Promise<OrderTypes.payOrderResult> {
-  const { id } = payload
-  const { orders } = await get({ filters: { ids: [id] } })
-  // const { users } = await UserService.get({ filters: { login: user.login } })
-  const { cashregisters } = await CashregisterService.get({})
-
-  if (orders.length === 0) {
-    throw new HttpError(400, 'Order not found', 'ORDER_NOT_FOUND')
-  }
-
-  // if (users.length === 0) {
-  //   throw new HttpError(400, 'User not found', 'USER_NOT_FOUND')
-  // }
-  // const userData = users[0]
-
-  const order = orders[0]
-
-  const payments = mapTotalsToPayments(order.totals, cashregisters[0])
-
-  const createdOrderPayments = []
-
-  for (const payment of payments) {
-    const createdOrderPayment = await OrderPaymentService.create({
-      order: id,
-      cashregister: payment.cashregister,
-      cashregisterAccount: payment.cashregisterAccount,
-      amount: payment.amount,
-      currency: payment.currency,
-      createdBy: user.id.toString(),
-      paymentStatus: 'paid',
-      paymentDate: new Date(),
-      comment: '',
-    })
-    createdOrderPayments.push(createdOrderPayment.orderPayment.id)
-
-    await MoneyTransactionService.create({
-      type: 'income',
-      direction: 'in',
-      account: payment.cashregisterAccount,
-      cashregister: payment.cashregister,
-      sourceModel: 'order',
-      sourceId: id,
-      currency: payment.currency,
-      amount: payment.amount,
-      description: `Payment for order ${id}`,
-    })
-  }
-
-  function mapTotalsToPayments(totals: { currency: string, total: number }[], cashregister: any) {
-    const payments = []
-
-    for (const { currency, total } of totals) {
-      const matchingAccount = cashregister.accounts.find((account: any) =>
-        account.currencies.some((c: any) => c.id === currency),
-      )
-
-      if (!matchingAccount)
-        continue
-
-      const matchingCurrency = matchingAccount.currencies.find((c: any) => c.id === currency)
-
-      if (!matchingCurrency)
-        continue
-
-      payments.push({
-        cashregister: cashregister.id,
-        cashregisterAccount: matchingAccount.id,
-        currency: matchingCurrency.id,
-        amount: total,
-      })
-    }
-
-    return payments
-  }
-
-  await OrderModel.findOneAndUpdate({ _id: id }, { orderPayments: createdOrderPayments })
-
-  return { status: 'success', code: 'ORDER_PAYED', message: 'Order payed' }
-}
-
-export async function edit(payload: OrderTypes.editOrderParams, user: RequestUser): Promise<OrderTypes.editOrderResult> {
-  const { id, orderPayments, items } = payload
-  const createdOrderPayments = []
-
-  const oldOrderPayments = await OrderPaymentModel.find({ order: id })
-
-  // CANCELLED OLD PAYMENTS
-  if (oldOrderPayments.length > 0) {
-    for (const payment of oldOrderPayments) {
-      await OrderPaymentModel.updateOne(
-        { _id: payment.id },
-        { $set: {
-          removed: true,
-          removedBy: user.id.toString(),
-          paymentStatus: 'cancelled',
-        } },
-      )
-
-      await MoneyTransactionService.create({
-        type: 'income',
-        direction: 'out',
-        account: payment.cashregisterAccount,
-        cashregister: payment.cashregister,
-        sourceModel: 'order',
-        sourceId: id,
-        currency: payment.currency,
-        amount: payment.amount,
-        description: `Cancelled payment for order ${id}`,
-      })
-    }
-  }
-
-  // CREATED NEW PAYMENTS
-  if (orderPayments.length > 0) {
-    for (const payment of orderPayments) {
-      const createdOrderPayment = await OrderPaymentService.create({
-        ...payment,
-        order: id,
-        createdBy: user.id.toString(),
-      })
-
-      createdOrderPayments.push(createdOrderPayment.orderPayment.id)
-
-      await MoneyTransactionService.create({
-        type: 'income',
-        direction: 'in',
-        account: payment.cashregisterAccount,
-        cashregister: payment.cashregister,
-        sourceModel: 'order',
-        sourceId: id,
-        currency: payment.currency,
-        amount: payment.amount,
-        description: `Payment for order ${id}`,
-      })
-    }
-  }
-
-  const oldOrderItems = await OrderItemModel.find({ order: id })
-
-  // CANCELLED OLD ITEMS
-  if (oldOrderItems.length > 0) {
-    for (const item of oldOrderItems) {
-      await OrderItemModel.updateOne(
-        { _id: item.id },
-        { $set: {
-          removed: true,
-          removedBy: user.id.toString(),
-        } },
-      )
-
-      await QuantityService.count({
-        product: item.product,
-        count: item.quantity,
-        warehouse: payload.warehouse,
-      })
-    }
-  }
-
-  // CREATED NEW ITEMS
-  if (items.length > 0) {
-    for (const item of items) {
-      const product = await ProductModel.findOne({ _id: item.product })
-
-      if (!product)
-        throw new HttpError(400, 'Product not found', 'PRODUCT_NOT_FOUND')
-
-      const { profit, exchangeRate } = await calculateProfit({
-        item,
-        purchasePrice: product.purchasePrice,
-        purchaseCurrency: product.purchaseCurrency,
-      })
-
-      await OrderItemModel.create({
-        ...item,
-        order: id,
-        purchasePrice: product.purchasePrice,
-        purchaseCurrency: product.purchaseCurrency,
-        profit,
+    await OrderRepository.createOneItem({
+      payload: {
+        _id: itemId,
+        productId: item.product,
+        quantity: item.quantity,
+        currencyId: item.currency,
+        minorManualPrice: toMinor(item.price, currency.scale),
+        minorBasePrice: toMinor(item.basePrice, currency.scale),
+        minorPrice: toMinor(item.price, currency.scale),
+        minorPurchasePrice: toMinorType(minorPurchasePrice),
+        minorProfit: toMinorType(profit),
+        minorDiscountAmount: item.discountAmount !== undefined ? toMinor(item.discountAmount, currency.scale) : toMinorType(0),
+        discountPercent: item.discountPercent,
+        orderId,
+        purchaseCurrencyId,
         exchangeRate,
         createdBy: user.id.toString(),
+      },
+    })
+  }
+
+  const createdOrder = await OrderRepository.createOne({
+    payload: {
+      _id: orderId,
+      warehouseId: payload.warehouse,
+      deliveryServiceId: payload.deliveryService,
+      orderSourceId: payload.orderSource,
+      orderStatusId: payload.orderStatus,
+      clientId: payload.client,
+      comment: payload.comment,
+      delivery: payload.delivery,
+      files: resolvedFiles,
+      items: payload.items.map(item => ({
+        productId: item.product,
+        quantity: item.quantity,
+        price: item.price,
+        manualPrice: item.manualPrice,
+        basePrice: item.basePrice,
+        currencyId: item.currency,
+        discountAmount: item.discountAmount,
+        discountPercent: item.discountPercent,
+      })),
+      orderPaymentStatus: 'unpaid',
+    },
+  })
+
+  if (createdOrder === null)
+    throw new HttpError(400, 'Order not created', 'ORDER_NOT_CREATED')
+
+  await AuditLogsService.record({
+    resourceType: 'order',
+    resourceId: orderId,
+    action: 'create',
+    before: null,
+    after: createdOrder[0],
+    createdBy: user.id,
+  })
+
+  await Settlement.refreshOrderPaymentStatus(orderId, { userId: user.id })
+
+  await AutomationService.run({
+    payload: {
+      type: 'order-created',
+      entityId: createdOrder[0]._id,
+      user: user.id,
+    },
+  })
+
+  return {
+    status: 'success',
+    code: 'ORDER_CREATED',
+    message: 'Order created',
+  }
+}
+
+export async function payOrder({ payload, user }: { payload: PayOrderPayload, user: AuthUser }): Promise<PayOrderResponse> {
+  const order = await OrderRepository.findById(payload.id)
+  if (order === null)
+    throw new HttpError(404, 'Order not found', 'ORDER_NOT_FOUND')
+  if (order.clientId === undefined)
+    throw new HttpError(400, 'Client is required to take payment', 'CLIENT_REQUIRED')
+
+  if (payload.amount !== undefined) {
+    if (payload.cashregister === undefined || payload.account === undefined)
+      throw new HttpError(400, 'Cashregister and account are required', 'ORDER_PAYMENT_ACCOUNT_REQUIRED')
+
+    await MoneyTransactionService.createTransaction({
+      payload: {
+        type: 'income',
+        direction: 'in',
+        accountId: payload.account,
+        cashregisterId: payload.cashregister,
+        sourceModel: 'client',
+        sourceId: String(order.clientId),
+        currencyId: payload.currency,
+        amount: payload.amount,
+        description: payload.comment,
+      },
+      user,
+    })
+  }
+
+  await Settlement.allocateCreditToOrder(String(order._id), payload.currency, user.id)
+
+  return {
+    status: 'success',
+    code: 'ORDER_PAYED',
+    message: 'Order payed',
+  }
+}
+
+export async function edit({
+  payload,
+  uploadedFiles = [],
+  user,
+}: {
+  payload: EditOrderPayload
+  uploadedFiles?: Express.Multer.File[]
+  user: AuthUser
+}): Promise<EditOrderResponse> {
+  const session = await mongoose.startSession()
+
+  try {
+    let editedOrder = null
+    let auditBefore: unknown = null
+    const resolvedFiles = resolveOrderFiles({
+      files: payload.files ?? [],
+      uploadedFilesIds: payload.uploadedFilesIds,
+      uploadedFiles,
+    })
+
+    await session.withTransaction(async () => {
+      const { id, items, orderPayments, warehouse } = payload
+      const userId = user.id.toString()
+      const paymentLines = orderPayments.filter((payment): payment is NonNullable<typeof payment> => payment !== undefined)
+
+      await applyItemsDiff({
+        orderId: id,
+        warehouseId: warehouse,
+        items,
+        userId,
+        session,
       })
 
-      await QuantityService.count({
-        product: item.product,
-        count: -item.quantity,
-        warehouse: payload.warehouse,
+      await applyPaymentsDiff({
+        orderId: id,
+        clientId: payload.client,
+        payments: paymentLines,
+        user,
+        session,
       })
+
+      const existingOrder = await OrderRepository.findById(id)
+      auditBefore = existingOrder
+
+      const order = await OrderRepository.updateById({
+        id,
+        payload: {
+          warehouseId: payload.warehouse,
+          deliveryServiceId: payload.deliveryService,
+          orderSourceId: payload.orderSource,
+          orderStatusId: payload.orderStatus,
+          clientId: payload.client,
+          comment: payload.comment,
+          delivery: mergeDeliveryShipment(payload.delivery, existingOrder?.delivery),
+          files: resolvedFiles,
+          items: payload.items.map(item => ({
+            productId: item.product,
+            quantity: item.quantity,
+            price: item.price,
+            manualPrice: item.manualPrice,
+            basePrice: item.basePrice,
+            currencyId: item.currency,
+            discountAmount: item.discountAmount,
+            discountPercent: item.discountPercent,
+          })),
+        },
+        session,
+      })
+
+      if (!order)
+        throw new HttpError(400, 'Order not edited', 'ORDER_NOT_EDITED')
+
+      await AutomationService.run({
+        payload: {
+          type: 'order-updated',
+          entityId: order._id,
+          user: user.id,
+        },
+        session,
+      })
+
+      editedOrder = order
+    })
+
+    if (editedOrder === null)
+      throw new HttpError(400, 'Order not edited', 'ORDER_NOT_EDITED')
+
+    await Settlement.refreshOrderPaymentStatus(payload.id, { userId: user.id })
+
+    await AuditLogsService.record({
+      resourceType: 'order',
+      resourceId: payload.id,
+      action: 'edit',
+      before: auditBefore,
+      after: await OrderRepository.findById(payload.id),
+      createdBy: user.id,
+    })
+
+    return {
+      status: 'success',
+      code: 'ORDER_EDITED',
+      message: 'Order edited',
+    }
+  }
+  finally {
+    await session.endSession()
+  }
+}
+
+export async function remove({ payload, user }: { payload: RemoveOrdersPayload, user: AuthUser }): Promise<RemoveOrdersResponse> {
+  for (const id of payload.ids) {
+    const session = await mongoose.startSession()
+    let removedOrder: unknown = null
+
+    try {
+      await session.withTransaction(async () => {
+        const order = await OrderRepository.findOne({
+          payload: { id },
+          session,
+        })
+        removedOrder = order
+
+        if (!order)
+          throw new HttpError(404, 'Order not found', 'ORDER_NOT_FOUND')
+
+        if (order.removed)
+          throw new HttpError(400, 'Order already removed', 'ORDER_ALREADY_REMOVED')
+
+        const { items } = await OrderRepository.listItems({
+          payload: {
+            filters: { order: [id] },
+            pagination: { current: 1, pageSize: 1000, full: true },
+            hasProfitPermission: false,
+          },
+        })
+
+        const userId = user.id.toString()
+
+        await StockLedger.cancel({
+          documentType: 'order',
+          documentId: id,
+          userId,
+          session,
+        })
+
+        for (const item of items) {
+          if (item.removed)
+            continue
+
+          await OrderRepository.updateOneItem({
+            payload: {
+              id: item._id.toString(),
+              removed: true,
+              removedBy: userId,
+            },
+            session,
+          })
+        }
+
+        await AutomationService.run({
+          payload: {
+            type: 'order-removed',
+            entityId: id,
+            user: userId,
+          },
+          session,
+        })
+      })
+
+      await AuditLogsService.record({
+        resourceType: 'order',
+        resourceId: id,
+        action: 'remove',
+        before: removedOrder,
+        after: null,
+        createdBy: user.id,
+      })
+    }
+    finally {
+      await session.endSession()
     }
   }
 
-  const order = await OrderModel.findOneAndUpdate({ _id: id }, { ...payload, orderPayments: createdOrderPayments }, { new: true })
-
-  if (!order) {
-    throw new HttpError(400, 'Order not edited', 'ORDER_NOT_EDITED')
+  return {
+    status: 'success',
+    code: 'ORDERS_REMOVED',
+    message: 'Orders removed',
   }
-
-  await AutomationService.run({ type: 'order-updated', entityId: order.id, user })
-
-  return { status: 'success', code: 'ORDER_EDITED', message: 'Order edited', order }
 }
 
-export async function remove(payload: OrderTypes.removeOrdersParams, user: RequestUser): Promise<OrderTypes.removeOrdersResult> {
-  const { ids } = payload
+export async function printInvoice({ payload }: { payload: PrintInvoiceOrderPayload }): Promise<PrintInvoiceOrderResponse> {
+  const { seq, language } = payload
+  const mm = 2.83464567
+  const margins = {
+    top: 50,
+    bottom: 50,
+    left: 30,
+    right: 30,
+  }
+  const size = [210 * mm, 297 * mm]
+  const config = {
+    mm,
+    page: {
+      widthMm: 210,
+      heightMm: 297,
+    },
+    contentWidth: size[0] - margins.left - margins.right,
+    contentHeight: size[1] - margins.top - margins.bottom,
+    margins,
+    size,
+  }
 
-  const orders = await OrderModel.updateMany(
-    { _id: { $in: ids } },
-    { $set: { removed: true } },
+  const { propertyIds, propertyGroups } = getHardcodeData()
+
+  const order = await OrderRepository.findOne({ payload: { seq } })
+
+  if (!order)
+    throw new HttpError(400, 'Order not found', 'ORDER_NOT_FOUND')
+
+  const { items } = await OrderRepository.listItems({
+    payload: {
+      filters: { order: [order._id] },
+      pagination: { current: 1, pageSize: 1000, full: true },
+      hasProfitPermission: false,
+    },
+  })
+
+  const hasDiscount = items.some(item => item.minorDiscountAmount > 0 || item.discountPercent > 0)
+
+  const tableColumns = {
+    name: { key: 'name', width: 100, x: config.margins.left, align: 'left', type: 'text' },
+    length: { key: 'length', width: 50, x: config.margins.left + 100, align: 'left', type: 'text' },
+    weight: { key: 'weight', width: 50, x: config.margins.left + 150, align: 'left', type: 'text' },
+    type: { key: 'type', width: 80, x: config.margins.left + 200, align: 'left', type: 'text' },
+    segment: { key: 'segment', width: 70, x: config.margins.left + 280, align: 'left', type: 'text' },
+    price: { key: 'price', width: 60, x: config.margins.left + 350, align: 'left', type: 'text' },
+    discount: { key: 'discount', width: 50, x: config.margins.left + 410, align: 'left', type: 'text' },
+    total: { key: 'total', width: 100, x: config.size[0] - config.margins.right - 100, align: 'right', type: 'text' },
+  }
+
+  const measureRowHeight = ({ doc, columns, options }: { doc: PDFDoc, columns: { key: string, width: number, x: number, align?: string, type?: string, value: string }[], options?: { padding?: number, maxHeight?: number, minHeight?: number } }) => {
+    const padding = options?.padding ?? 6
+    const maxHeight = options?.maxHeight ?? 70
+    let height = options?.minHeight ?? 18
+
+    for (const col of columns) {
+      if (col.type === 'text') {
+        const textH = doc.heightOfString(String(col.value ?? ''), {
+          width: Math.max(0, col.width - padding * 2),
+          align: col.align as 'left' | 'right',
+        })
+        height = Math.max(height, textH + padding * 2)
+      }
+      else if (col.type === 'image') {
+        height = Math.max(height, maxHeight)
+      }
+    }
+    return height
+  }
+
+  const drawTableRow = (doc: PDFDoc, columns: { key: string, width: number, x: number, align?: string, type?: string, value: string, underline?: boolean }[]) => {
+    const y = doc.y
+    const rowHeight = measureRowHeight({ doc, columns, options: { maxHeight: 70, minHeight: 22 } })
+    for (const column of columns) {
+      if (column.type === 'text') {
+        doc.text(column.value, column.x, y, {
+          width: column.width,
+          align: column.align as 'left' | 'right',
+          underline: column.underline === true,
+        })
+      }
+      else if (column.type === 'image') {
+        doc.image(column.value, column.x, y, {
+          width: column.width,
+          fit: [Math.max(0, column.width - 6 * 2), Math.max(0, rowHeight - 6 * 2)],
+        })
+      }
+    }
+  }
+
+  const drawInvoiceHr = (doc: PDFDoc, gapTopPx = 6, gapBottomPx = 6) => {
+    const y = doc.y + gapTopPx
+    const left = doc.page.margins.left
+    const right = doc.page.width - doc.page.margins.right
+    doc
+      .strokeColor('#D9D9D9')
+      .lineWidth(1)
+      .moveTo(left, y)
+      .lineTo(right, y)
+      .stroke()
+    doc.x = left
+    doc.y = y + gapBottomPx
+  }
+
+  const ensureSpace = ({ doc, needPx, size, margins, onNewPage }: { doc: PDFDoc, needPx: number, size: number[], margins: { top: number, bottom: number, left: number, right: number }, onNewPage?: () => void }) => {
+    const pageBottom = doc.page.height - doc.page.margins.bottom
+    if (doc.y + needPx > pageBottom) {
+      doc.addPage({ size, margins })
+      if (onNewPage)
+        onNewPage()
+    }
+  }
+
+  const drawDraftWatermark = (doc: PDFDoc) => {
+    const prevX = doc.x
+    const prevY = doc.y
+
+    doc.save()
+    doc.font('Manrope-Bold')
+    doc.fontSize(75)
+    doc.fillColor('#B8B8B8')
+    doc.fillOpacity(0.1)
+
+    const stepX = 260
+    const stepY = 150
+    for (let row = 0; row < 8; row++) {
+      for (let col = 0; col < 5; col++) {
+        const x = -60 + col * stepX + (row % 2) * (stepX / 2)
+        const y = 30 + row * stepY
+        doc.save()
+        doc.translate(x, y)
+        doc.rotate(-28)
+        doc.text('Draft', 0, 0, { lineBreak: false })
+        doc.restore()
+      }
+    }
+
+    doc.restore()
+    // PDFKit save/restore does not restore font/size
+    doc.font('Manrope')
+    doc.fontSize(10)
+    doc.fillColor('#000000')
+    doc.fillOpacity(1)
+    doc.x = prevX
+    doc.y = prevY
+  }
+
+  const doc = new PDFDocument({ autoFirstPage: false })
+
+  doc.addPage({ size: config.size, margins: config.margins })
+
+  doc.registerFont('Manrope', path.resolve(__dirname, '../utils/fonts/Manrope-Regular.ttf'))
+  doc.registerFont('Manrope-Bold', path.resolve(__dirname, '../utils/fonts/Manrope-ExtraBold.ttf'))
+
+  drawDraftWatermark(doc)
+  drawInvoiceHr(doc, 8, 8)
+
+  // PRODUCTS
+
+  const invoiceItems = items.map((item) => {
+    if (item === null)
+      return null
+
+    const isService = item.product.productPropertiesGroup?.id === propertyGroups.services
+    const type = item.product.productProperties.find(property => property.id === propertyIds.HAIR_TYPE)
+    const weight = item.product.productProperties.find(property => property.id === propertyIds.WEIGHT)
+    const length = item.product.productProperties.find(property => property.id === propertyIds.LENGTH)
+    const segmentOptions = item.product.productProperties.find(property => property.id === propertyIds.SEGMENT)
+    const segment = segmentOptions?.options.map(option => option.names[language] ?? '').join(', ')
+    const colorCategory = item.product.productProperties.find(property => property.id === propertyIds.COLOR_CATEGORY)
+    const discountAmount = Number.parseFloat(fromMinor(item.minorDiscountAmount, item.currency.scale))
+    const price = Number.parseFloat(fromMinor(item.minorPrice, item.currency.scale))
+    const discount = discountAmount > 0 ? discountAmount * item.quantity : item.discountPercent > 0 ? item.discountPercent : 0
+    const discountType = discountAmount > 0 ? 'amount' : item.discountPercent > 0 ? 'percent' : 'none'
+
+    if (!isService && (!weight || !length))
+      return null
+
+    let typeOptions: { id: string, names: Record<string, string> }[] = []
+
+    if (type !== undefined && type.options.length > 0)
+      typeOptions = type.options
+
+    if (typeOptions.some(option => option.id === '9163dd30-79d6-4301-891e-33940266a8d7')) {
+      typeOptions = typeOptions.filter(option => option.id !== '9163dd30-79d6-4301-891e-33940266a8d7')
+    }
+
+    return {
+      name: item.product.names[language] ?? '',
+      length: (length?.value as number) ?? 0,
+      weight: (weight?.value as number) ?? 0,
+      type: typeOptions.map(option => option.names[language] ?? '').join(', '),
+      segment,
+      colorCategory: colorCategory?.options.map(option => option.names[language] ?? '').join(', '),
+      price: isService
+        ? null
+        : getInvoiceProductPrice(
+            length!.value as number,
+            typeOptions.map(option => option.id),
+            segmentOptions?.options.map(option => option.id) ?? [],
+            colorCategory?.options.map(option => option.id) ?? [],
+          ),
+      quantity: item.quantity,
+      total: price * item.quantity,
+      currency: item.currency,
+      discount,
+      discountType,
+      isService,
+    }
+  }).filter(p => p !== null).sort((a, b) => {
+    if (a.isService !== b.isService)
+      return a.isService ? 1 : -1
+    return a.length - b.length
+  })
+
+  doc.fontSize(10)
+
+  const totals: { count: number, weight: number, amount: Record<string, { currency: { id: string, symbols: Record<string, string> }, total: number }> } = { count: 0, weight: 0, amount: {} }
+
+  for (const item of invoiceItems) {
+    doc.font('Manrope')
+    doc.fontSize(10)
+
+    const row = [
+      {
+        ...tableColumns.name,
+        value: item.name.replace('Raw Hair ', ''),
+      },
+      {
+        ...tableColumns.length,
+        value: item.isService ? '' : `${item.length} cm`,
+      },
+      {
+        ...tableColumns.weight,
+        value: item.isService ? '' : `${item.weight} g`,
+      },
+      {
+        ...tableColumns.type,
+        value: `${item.type !== '' ? item.type : item.colorCategory ?? ''}`,
+      },
+      {
+        ...tableColumns.segment,
+        value: `${item.segment !== undefined ? item.segment : ''}`,
+      },
+      {
+        ...tableColumns.price,
+        value: `${item.price ?? ''}`,
+        underline: item.price != null
+          && item.weight > 0
+          && Math.abs((item.total / item.quantity) * 1000 / item.weight - item.price) > 5,
+      },
+      ...(hasDiscount ? [{ ...tableColumns.discount, value: `${item.discount} ${item.discountType === 'amount' ? '' : '%'}` }] : []),
+      {
+        ...tableColumns.total,
+        value: `${item.total}`,
+      },
+    ]
+
+    const rowH = measureRowHeight({ doc, columns: row, options: { maxHeight: 70, minHeight: 22 } })
+    const hrH = 12
+    const needPx = rowH + hrH
+
+    ensureSpace({ doc, needPx, size: config.size, margins: config.margins, onNewPage: () => drawDraftWatermark(doc) })
+
+    totals.count += item.quantity
+    totals.weight += item.weight
+    if (totals.amount[item.currency.id] === undefined) {
+      totals.amount[item.currency.id] = { currency: item.currency, total: 0 }
+    }
+    totals.amount[item.currency.id].total += item.total
+    drawTableRow(doc, row)
+    drawInvoiceHr(doc, 8, 8)
+  }
+
+  const totalRow = [
+    {
+      ...tableColumns.name,
+      value: `${order.seq}`,
+    },
+    {
+      ...tableColumns.length,
+      value: '',
+    },
+    {
+      ...tableColumns.weight,
+      value: `${totals.weight} g`,
+    },
+    {
+      ...tableColumns.type,
+      value: '',
+    },
+    {
+      ...tableColumns.price,
+      value: ``,
+    },
+    ...(hasDiscount ? [{ ...tableColumns.discount, value: '' }] : []),
+    {
+      ...tableColumns.total,
+      value: Object.values(totals.amount).map(amount => `${amount.total.toFixed(0)}`).join(', '),
+    },
+  ]
+
+  doc.font('Manrope-Bold')
+  drawTableRow(doc, totalRow)
+
+  return {
+    status: 'success',
+    code: 'INVOICE_PRINTED',
+    message: 'Invoice printed',
+    doc: doc as unknown as PipeableDocument,
+  }
+}
+
+export async function printDraftInvoice({ payload }: { payload: PrintDraftInvoiceOrderPayload }): Promise<PrintDraftInvoiceOrderResponse> {
+  const { items, language } = payload
+  const mm = 2.83464567
+  const margins = {
+    top: 50,
+    bottom: 50,
+    left: 30,
+    right: 30,
+  }
+  const size = [210 * mm, 297 * mm]
+  const config = {
+    mm,
+    page: {
+      widthMm: 210,
+      heightMm: 297,
+    },
+    contentWidth: size[0] - margins.left - margins.right,
+    contentHeight: size[1] - margins.top - margins.bottom,
+    margins,
+    size,
+  }
+
+  const { propertyIds, propertyGroups } = getHardcodeData()
+
+  const hasDiscount = items.some(item => item.discountAmount > 0 || item.discountPercent > 0)
+
+  const tableColumns = {
+    name: { key: 'name', width: 100, x: config.margins.left, align: 'left', type: 'text' },
+    length: { key: 'length', width: 50, x: config.margins.left + 100, align: 'left', type: 'text' },
+    weight: { key: 'weight', width: 50, x: config.margins.left + 150, align: 'left', type: 'text' },
+    type: { key: 'type', width: 80, x: config.margins.left + 200, align: 'left', type: 'text' },
+    segment: { key: 'segment', width: 70, x: config.margins.left + 280, align: 'left', type: 'text' },
+    price: { key: 'price', width: 60, x: config.margins.left + 350, align: 'left', type: 'text' },
+    discount: { key: 'discount', width: 50, x: config.margins.left + 410, align: 'left', type: 'text' },
+    total: { key: 'total', width: 100, x: config.size[0] - config.margins.right - 100, align: 'right', type: 'text' },
+  }
+
+  const measureRowHeight = ({ doc, columns, options }: { doc: PDFDoc, columns: { key: string, width: number, x: number, align?: string, type?: string, value: string }[], options?: { padding?: number, maxHeight?: number, minHeight?: number } }) => {
+    const padding = options?.padding ?? 6
+    const maxHeight = options?.maxHeight ?? 70
+    let height = options?.minHeight ?? 18
+
+    for (const col of columns) {
+      if (col.type === 'text') {
+        const textH = doc.heightOfString(String(col.value ?? ''), {
+          width: Math.max(0, col.width - padding * 2),
+          align: col.align as 'left' | 'right',
+        })
+        height = Math.max(height, textH + padding * 2)
+      }
+      else if (col.type === 'image') {
+        height = Math.max(height, maxHeight)
+      }
+    }
+    return height
+  }
+
+  const drawTableRow = (doc: PDFDoc, columns: { key: string, width: number, x: number, align?: string, type?: string, value: string, underline?: boolean }[]) => {
+    const y = doc.y
+    const rowHeight = measureRowHeight({ doc, columns, options: { maxHeight: 70, minHeight: 22 } })
+    for (const column of columns) {
+      if (column.type === 'text') {
+        doc.text(column.value, column.x, y, {
+          width: column.width,
+          align: column.align as 'left' | 'right',
+          underline: column.underline === true,
+        })
+      }
+      else if (column.type === 'image') {
+        doc.image(column.value, column.x, y, {
+          width: column.width,
+          fit: [Math.max(0, column.width - 6 * 2), Math.max(0, rowHeight - 6 * 2)],
+        })
+      }
+    }
+  }
+
+  const drawInvoiceHr = (doc: PDFDoc, gapTopPx = 6, gapBottomPx = 6) => {
+    const y = doc.y + gapTopPx
+    const left = doc.page.margins.left
+    const right = doc.page.width - doc.page.margins.right
+    doc
+      .strokeColor('#D9D9D9')
+      .lineWidth(1)
+      .moveTo(left, y)
+      .lineTo(right, y)
+      .stroke()
+    doc.x = left
+    doc.y = y + gapBottomPx
+  }
+
+  const ensureSpace = ({ doc, needPx, size, margins, onNewPage }: { doc: PDFDoc, needPx: number, size: number[], margins: { top: number, bottom: number, left: number, right: number }, onNewPage?: () => void }) => {
+    const pageBottom = doc.page.height - doc.page.margins.bottom
+    if (doc.y + needPx > pageBottom) {
+      doc.addPage({ size, margins })
+      if (onNewPage)
+        onNewPage()
+    }
+  }
+
+  const drawDraftWatermark = (doc: PDFDoc) => {
+    const prevX = doc.x
+    const prevY = doc.y
+
+    doc.save()
+    doc.font('Manrope-Bold')
+    doc.fontSize(75)
+    doc.fillColor('#B8B8B8')
+    doc.fillOpacity(0.1)
+
+    const stepX = 260
+    const stepY = 150
+    for (let row = 0; row < 8; row++) {
+      for (let col = 0; col < 5; col++) {
+        const x = -60 + col * stepX + (row % 2) * (stepX / 2)
+        const y = 30 + row * stepY
+        doc.save()
+        doc.translate(x, y)
+        doc.rotate(-28)
+        doc.text('Draft', 0, 0, { lineBreak: false })
+        doc.restore()
+      }
+    }
+
+    doc.restore()
+    // PDFKit save/restore does not restore font/size
+    doc.font('Manrope')
+    doc.fontSize(10)
+    doc.fillColor('#000000')
+    doc.fillOpacity(1)
+    doc.x = prevX
+    doc.y = prevY
+  }
+
+  const doc = new PDFDocument({ autoFirstPage: false })
+
+  doc.addPage({ size: config.size, margins: config.margins })
+
+  doc.registerFont('Manrope', path.resolve(__dirname, '../utils/fonts/Manrope-Regular.ttf'))
+  doc.registerFont('Manrope-Bold', path.resolve(__dirname, '../utils/fonts/Manrope-ExtraBold.ttf'))
+
+  drawDraftWatermark(doc)
+  drawInvoiceHr(doc, 8, 8)
+
+  // PRODUCTS
+
+  const invoiceItems = items.map((item) => {
+    if (item === null)
+      return null
+
+    const isService = item.productPropertiesGroup?.id === propertyGroups.services
+    const type = item.productProperties.find(property => property.id === propertyIds.HAIR_TYPE)
+    const weight = item.productProperties.find(property => property.id === propertyIds.WEIGHT)
+    const length = item.productProperties.find(property => property.id === propertyIds.LENGTH)
+    const segmentOptions = item.productProperties.find(property => property.id === propertyIds.SEGMENT)
+    const segment = segmentOptions?.options.map(option => option.names[language] ?? '').join(', ')
+    const colorCategory = item.productProperties.find(property => property.id === propertyIds.COLOR_CATEGORY)
+    const discount = item.discountAmount > 0 ? item.discountAmount * item.quantity : item.discountPercent > 0 ? item.discountPercent : 0
+    const discountType = item.discountAmount > 0 ? 'amount' : item.discountPercent > 0 ? 'percent' : 'none'
+
+    if (!isService && (weight === undefined || length === undefined))
+      return null
+
+    let typeOptions: { id: string, names: Record<string, string> }[] = []
+
+    if (type !== undefined && type.options.length > 0)
+      typeOptions = type.options
+
+    if (type?.options.some(option => option.id === '9163dd30-79d6-4301-891e-33940266a8d7')) {
+      typeOptions = typeOptions.filter(option => option.id !== '9163dd30-79d6-4301-891e-33940266a8d7')
+    }
+
+    return {
+      name: item.names[language] ?? '',
+      length: (length?.value as number) ?? 0,
+      weight: (weight?.value as number) ?? 0,
+      type: typeOptions.map(option => option.names[language] ?? '').join(', '),
+      segment,
+      colorCategory: colorCategory?.options.map(option => option.names[language] ?? '').join(', '),
+      price: isService
+        ? null
+        : getInvoiceProductPrice(
+            length!.value as number,
+            typeOptions.map(option => option.id),
+            segmentOptions?.options.map(option => option.id) ?? [],
+            colorCategory?.options.map(option => option.id) ?? [],
+          ),
+      quantity: item.quantity,
+      total: item.price * item.quantity,
+      currency: item.currency,
+      discount,
+      discountType,
+      isService,
+    }
+  }).filter(p => p !== null).sort((a, b) => {
+    if (a.isService !== b.isService)
+      return a.isService ? 1 : -1
+    return a.length - b.length
+  })
+
+  doc.fontSize(10)
+
+  const totals: { count: number, weight: number, amount: Record<string, { currency: string, total: number }> } = { count: 0, weight: 0, amount: {} }
+
+  for (const item of invoiceItems) {
+    doc.font('Manrope')
+    doc.fontSize(10)
+
+    const row = [
+      {
+        ...tableColumns.name,
+        value: item.name.replace('Raw Hair ', ''),
+      },
+      {
+        ...tableColumns.length,
+        value: item.isService ? '' : `${item.length} cm`,
+      },
+      {
+        ...tableColumns.weight,
+        value: item.isService ? '' : `${item.weight} g`,
+      },
+      {
+        ...tableColumns.type,
+        value: `${item.type !== '' ? item.type : item.colorCategory ?? ''}`,
+      },
+      {
+        ...tableColumns.segment,
+        value: `${item.segment !== undefined ? item.segment : ''}`,
+      },
+      {
+        ...tableColumns.price,
+        value: `${item.price ?? ''}`,
+        underline: item.price != null
+          && item.weight > 0
+          && Math.abs((item.total / item.quantity) * 1000 / item.weight - item.price) > 5,
+      },
+      ...(hasDiscount ? [{ ...tableColumns.discount, value: `${item.discount} ${item.discountType === 'amount' ? '' : '%'}` }] : []),
+      {
+        ...tableColumns.total,
+        value: `${item.total}`,
+      },
+    ]
+
+    const rowH = measureRowHeight({ doc, columns: row, options: { maxHeight: 70, minHeight: 22 } })
+    const hrH = 12
+    const needPx = rowH + hrH
+
+    ensureSpace({ doc, needPx, size: config.size, margins: config.margins, onNewPage: () => drawDraftWatermark(doc) })
+
+    totals.count += item.quantity
+    totals.weight += item.weight
+    if (totals.amount[item.currency] === undefined) {
+      totals.amount[item.currency] = { currency: item.currency, total: 0 }
+    }
+    totals.amount[item.currency].total += item.total
+    drawTableRow(doc, row)
+    drawInvoiceHr(doc, 8, 8)
+  }
+
+  const totalRow = [
+    {
+      ...tableColumns.name,
+      value: '',
+    },
+    {
+      ...tableColumns.length,
+      value: '',
+    },
+    {
+      ...tableColumns.weight,
+      value: `${totals.weight} g`,
+    },
+    {
+      ...tableColumns.type,
+      value: '',
+    },
+    {
+      ...tableColumns.price,
+      value: '',
+    },
+    ...(hasDiscount ? [{ ...tableColumns.discount, value: '' }] : []),
+    {
+      ...tableColumns.total,
+      value: Object.values(totals.amount).map(amount => `${amount.total.toFixed(0)}`).join(', '),
+    },
+  ]
+
+  doc.font('Manrope-Bold')
+  drawTableRow(doc, totalRow)
+
+  return {
+    status: 'success',
+    code: 'DRAFT_INVOICE_PRINTED',
+    message: 'Draft invoice printed',
+    doc: doc as unknown as PipeableDocument,
+  }
+}
+
+export async function printOrderLabel({ payload }: { payload: PrintOrderLabelOrderPayload }): Promise<PrintOrderLabelOrderResponse> {
+  const { seq } = payload
+
+  const order = await OrderRepository.findOne({ payload: { seq } })
+
+  if (!order)
+    throw new HttpError(400, 'Order not found', 'ORDER_NOT_FOUND')
+
+  const MM = 8.49
+  const [wMm, hMm] = [55, 40]
+  const paddingMm = 1.5
+
+  const size: [number, number] = [wMm * MM, hMm * MM]
+  const margins = {
+    top: paddingMm * MM,
+    left: paddingMm * MM,
+    right: paddingMm * MM,
+    bottom: paddingMm * MM,
+  }
+
+  const doc = new PDFDocument({ autoFirstPage: false })
+
+  doc.registerFont('Manrope', path.resolve(__dirname, '../utils/fonts/Manrope-Regular.ttf'))
+  doc.registerFont('Manrope-Bold', path.resolve(__dirname, '../utils/fonts/Manrope-ExtraBold.ttf'))
+
+  doc.addPage({ size, margins })
+
+  if (order !== null) {
+    doc.font('Manrope-Bold')
+    doc.fontSize(70)
+    doc.text(
+      `#${order.seq}`,
+      margins.left,
+      doc.y - 15,
+      { width: size[0] - margins.left - margins.right, height: 25, align: 'left' },
+    )
+  }
+
+  if (order.clientId !== null) {
+    doc.y -= 15
+    doc.font('Manrope-Bold')
+    doc.fontSize(28)
+    doc.text(
+      `${order.clientId.name ?? ''} ${order.clientId.lastName ?? ''} ${order.clientId.middleName ?? ''}`,
+      margins.left,
+      doc.y,
+      { width: size[0] - margins.left - margins.right, height: 25, align: 'left' },
+    )
+    doc.text(
+      `${order.clientId.phones !== undefined && order.clientId.phones.length > 0 ? order.clientId.phones.join(', ') : ''}`,
+      margins.left,
+      doc.y,
+      { width: size[0] - margins.left - margins.right, height: 25, align: 'left' },
+    )
+    doc.text(
+      `${order.clientId.emails !== undefined && order.clientId.emails.length > 0 ? order.clientId.emails.join(', ') : ''}`,
+      margins.left,
+      doc.y,
+      { width: size[0] - margins.left - margins.right, height: 25, align: 'left' },
+    )
+  }
+
+  drawHr(doc, margins, size)
+
+  doc.text(
+    `${order.comment || ''}`,
+    margins.left,
+    doc.y,
+    { width: size[0] - margins.left - margins.right, align: 'left' },
   )
 
-  if (!orders) {
-    throw new HttpError(400, 'Orders not removed', 'ORDERS_NOT_REMOVED')
+  return {
+    status: 'success',
+    code: 'ORDER_LABEL_PRINTED',
+    message: 'Order label printed',
+    doc: doc as unknown as PipeableDocument,
+  }
+}
+
+function parseOrderDelivery(value: unknown): OrderDeliveryDTO {
+  const parsed = orderDeliverySchema.safeParse(value)
+  if (!parsed.success) {
+    throw new HttpError(400, 'Recipient and destination are required', 'DELIVERY_DETAILS_REQUIRED')
+  }
+  return parsed.data
+}
+
+function mergeDeliveryShipment(
+  incoming: OrderDeliveryDTO | undefined,
+  existing: unknown,
+): OrderDeliveryDTO | undefined {
+  if (incoming == null)
+    return incoming
+
+  const existingDelivery = orderDeliverySchema.safeParse(existing)
+  const existingShipment = existingDelivery.success ? existingDelivery.data.shipment : undefined
+  const incomingShipment = incoming.shipment
+  if (existingShipment == null || incomingShipment == null)
+    return incoming
+
+  const existingTracking = existingShipment.trackingNumber
+  const incomingTracking = incomingShipment.trackingNumber
+  if (existingTracking == null || existingTracking === '' || incomingTracking == null || incomingTracking === '')
+    return incoming
+  if (incomingTracking !== existingTracking)
+    return incoming
+
+  return {
+    ...incoming,
+    shipment: {
+      ...existingShipment,
+      ...incomingShipment,
+      providerRefs: {
+        ...existingShipment.providerRefs,
+        ...incomingShipment.providerRefs,
+      },
+    },
+  }
+}
+
+function assertShipmentReady(delivery: OrderDeliveryDTO) {
+  const name = delivery.recipient?.name?.trim()
+  const phone = delivery.recipient?.phone
+  if (name == null || name === '' || phone == null || phone === '') {
+    throw new HttpError(400, 'Recipient is required', 'DELIVERY_DETAILS_REQUIRED')
+  }
+  const cityId = delivery.destination?.city?.id
+  const pointId = delivery.destination?.point?.id
+  if (cityId == null || cityId === '' || pointId == null || pointId === '') {
+    throw new HttpError(400, 'Destination is required', 'DELIVERY_DETAILS_REQUIRED')
+  }
+  if (delivery.method === 'pickup' || delivery.destination?.kind === 'pickup') {
+    throw new HttpError(400, 'Shipment is not supported for this delivery method', 'SHIPMENT_NOT_SUPPORTED')
+  }
+}
+
+export async function createShipment({
+  payload,
+  user,
+}: {
+  payload: CreateOrderShipmentPayload
+  user: AuthUser
+}): Promise<CreateOrderShipmentResponse> {
+  const { data: { items: [order] } } = await get({
+    payload: parseGetOrders({ filters: { ids: [payload.id] }, pagination: { full: true } }),
+    user,
+  })
+
+  if (order == null)
+    throw new HttpError(404, 'Order not found', 'ORDER_NOT_FOUND')
+
+  const existingTracking = order.delivery?.shipment?.trackingNumber
+  if (existingTracking != null && existingTracking !== '') {
+    throw new HttpError(400, 'Shipment already exists', 'SHIPMENT_ALREADY_EXISTS')
   }
 
-  for (const id of ids) {
-    await AutomationService.run({ type: 'order-removed', entityId: id, user })
+  const delivery = parseOrderDelivery(payload.delivery ?? order.delivery)
+  assertShipmentReady(delivery)
+
+  const service = await DeliveryServicesRepo.findById(order.deliveryService.id)
+  if (!service)
+    throw new HttpError(404, 'Delivery service not found', 'DELIVERY_SERVICE_NOT_FOUND')
+
+  const credentialsParsed = deliveryServiceCredentialsSchema.safeParse(service.credentials)
+  const credentials = credentialsParsed.success ? credentialsParsed.data : undefined
+
+  const adapter = getDeliveryCarrierAdapter(service.type)
+  if (adapter.createShipment == null) {
+    throw new HttpError(400, 'Shipment is not supported for this delivery service', 'SHIPMENT_NOT_SUPPORTED')
   }
 
-  return { status: 'success', code: 'ORDERS_REMOVED', message: 'Orders removed' }
+  const shipment = await adapter.createShipment(
+    { credentials },
+    { delivery, orderSeq: order.seq },
+  )
+
+  const nextDelivery: OrderDeliveryDTO = {
+    ...delivery,
+    shipment: {
+      ...delivery.shipment,
+      trackingNumber: shipment.trackingNumber,
+      providerRefs: shipment.providerRefs,
+      createdAt: shipment.createdAt,
+    },
+  }
+
+  const updated = await OrderRepository.patchById({
+    id: order.id,
+    payload: { delivery: nextDelivery },
+  })
+
+  if (!updated)
+    throw new HttpError(400, 'Order not edited', 'ORDER_NOT_EDITED')
+
+  return {
+    status: 'success',
+    code: 'ORDER_SHIPMENT_CREATED',
+    message: 'Order shipment created',
+    data: nextDelivery,
+  }
+}
+
+export async function printShipmentLabel({
+  payload,
+  user,
+}: {
+  payload: PrintOrderShipmentLabelPayload
+  user: AuthUser
+}): Promise<{ buffer: Buffer, filename: string }> {
+  const { data: { items: [order] } } = await get({
+    payload: parseGetOrders({ filters: { ids: [payload.id] }, pagination: { full: true } }),
+    user,
+  })
+
+  if (order == null)
+    throw new HttpError(404, 'Order not found', 'ORDER_NOT_FOUND')
+
+  const trackingNumber = order.delivery?.shipment?.trackingNumber?.trim()
+  if (trackingNumber == null || trackingNumber === '') {
+    throw new HttpError(400, 'Shipment has not been created', 'SHIPMENT_NOT_CREATED')
+  }
+
+  const service = await DeliveryServicesRepo.findById(order.deliveryService.id)
+  if (!service)
+    throw new HttpError(404, 'Delivery service not found', 'DELIVERY_SERVICE_NOT_FOUND')
+
+  const credentialsParsed = deliveryServiceCredentialsSchema.safeParse(service.credentials)
+  const credentials = credentialsParsed.success ? credentialsParsed.data : undefined
+
+  const adapter = getDeliveryCarrierAdapter(service.type)
+  if (adapter.getLabel == null) {
+    throw new HttpError(400, 'Label print is not supported for this delivery service', 'SHIPMENT_NOT_SUPPORTED')
+  }
+
+  const buffer = Buffer.from(await adapter.getLabel({ credentials }, trackingNumber))
+
+  return {
+    buffer,
+    filename: `ttn-${trackingNumber}.pdf`,
+  }
+}
+
+function parseDeliveryStatusMap(raw: string | undefined): DeliveryStatusMap {
+  if (raw == null || raw === '')
+    return {}
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    const result = deliveryStatusMapSchema.safeParse(parsed)
+    return result.success ? result.data : {}
+  }
+  catch {
+    return {}
+  }
+}
+
+export async function syncShipments({
+  payload,
+  user,
+}: {
+  payload: SyncOrderShipmentsPayload
+  user: AuthUser
+}): Promise<SyncOrderShipmentsResponse> {
+  const [intervalSetting, statusMapSetting, lockedStatuses] = await Promise.all([
+    SettingRepo.findByKey(DELIVERY_TRACKING_INTERVAL_SETTING_KEY),
+    SettingRepo.findByKey(DELIVERY_STATUS_MAP_SETTING_KEY),
+    OrderStatusModel.find({ isLocked: true, removed: false }).select({ _id: 1 }).lean<{ _id: string }[]>().exec(),
+  ])
+
+  const trackingIntervalMs = parseDeliveryTrackingIntervalMs(intervalSetting?.value)
+  const staleBefore = payload.force === true
+    ? undefined
+    : new Date(Date.now() - trackingIntervalMs)
+
+  const rawOrders = await OrderRepository.listForTracking({ staleBefore })
+
+  const statusMap = parseDeliveryStatusMap(statusMapSetting?.value)
+  const skipTrackingIds = new Set<string>()
+  if (statusMap.completed != null && statusMap.completed !== '')
+    skipTrackingIds.add(statusMap.completed)
+  if (statusMap.returned != null && statusMap.returned !== '')
+    skipTrackingIds.add(statusMap.returned)
+
+  const lockedStatusIds = new Set(lockedStatuses.map(status => String(status._id)))
+  const orders = rawOrders.filter(order => !skipTrackingIds.has(order.orderStatusId))
+
+  const byService = new Map<string, typeof orders>()
+  for (const order of orders) {
+    const serviceId = order.deliveryServiceId
+    if (serviceId == null || serviceId === '')
+      continue
+    const group = byService.get(serviceId) ?? []
+    group.push(order)
+    byService.set(serviceId, group)
+  }
+
+  let checked = 0
+  let updated = 0
+  let statusChanged = 0
+  const syncedAt = new Date()
+
+  for (const [serviceId, serviceOrders] of byService) {
+    const service = await DeliveryServicesRepo.findById(serviceId)
+    if (service == null)
+      continue
+
+    const credentialsParsed = deliveryServiceCredentialsSchema.safeParse(service.credentials)
+    const credentials = credentialsParsed.success ? credentialsParsed.data : undefined
+    const adapter = getDeliveryCarrierAdapter(service.type)
+    if (adapter.trackShipments == null)
+      continue
+
+    const inputs = serviceOrders.flatMap((order) => {
+      const trackingNumber = order.delivery?.shipment?.trackingNumber?.trim()
+      if (trackingNumber == null || trackingNumber === '')
+        return []
+      const phone = order.delivery?.recipient?.phone?.trim()
+      return [{
+        trackingNumber,
+        phone: phone != null && phone !== '' ? phone : undefined,
+      }]
+    })
+
+    if (inputs.length === 0)
+      continue
+
+    let tracked
+    try {
+      tracked = await adapter.trackShipments({ credentials }, inputs)
+    }
+    catch {
+      continue
+    }
+
+    const byTracking = new Map(tracked.map(item => [item.trackingNumber, item]))
+
+    for (const order of serviceOrders) {
+      const trackingNumber = order.delivery?.shipment?.trackingNumber?.trim()
+      if (trackingNumber == null || trackingNumber === '')
+        continue
+
+      checked += 1
+      const deliveryParsed = orderDeliverySchema.safeParse(order.delivery)
+      const delivery = deliveryParsed.success ? deliveryParsed.data : order.delivery
+      const trackedItem = byTracking.get(trackingNumber)
+      const nextDelivery = {
+        ...delivery,
+        shipment: {
+          ...delivery?.shipment,
+          trackingNumber,
+          carrierStatusCode: trackedItem?.carrierStatusCode ?? delivery?.shipment?.carrierStatusCode,
+          carrierStatusText: trackedItem?.carrierStatusText ?? delivery?.shipment?.carrierStatusText,
+          lastSyncedAt: syncedAt,
+        },
+      }
+
+      const mappedStatusId = trackedItem != null ? statusMap[trackedItem.group] : undefined
+      const canChangeStatus = mappedStatusId != null
+        && mappedStatusId !== ''
+        && mappedStatusId !== order.orderStatusId
+        && !lockedStatusIds.has(order.orderStatusId)
+
+      const patchPayload: Record<string, unknown> = { delivery: nextDelivery }
+      if (canChangeStatus)
+        patchPayload.orderStatusId = mappedStatusId
+
+      const saved = await OrderRepository.patchById({
+        id: String(order._id),
+        payload: patchPayload,
+      })
+      if (saved == null)
+        continue
+
+      updated += 1
+      if (canChangeStatus) {
+        statusChanged += 1
+        await AutomationService.run({
+          payload: {
+            type: 'order-updated',
+            entityId: String(order._id),
+            user: user.id,
+          },
+        })
+      }
+    }
+  }
+
+  return {
+    status: 'success',
+    code: 'ORDER_SHIPMENTS_SYNCED',
+    message: 'Order shipments synced',
+    data: {
+      checked,
+      updated,
+      statusChanged,
+    },
+  }
+}
+
+async function cogsFromLayers({
+  layers,
+  saleCurrencyId,
+  saleMinorPrice,
+  fallbackMinorPurchasePrice,
+  fallbackPurchaseCurrencyId,
+}: {
+  layers: Array<{ quantity: number, minorUnitCost: number, currencyId: string }>
+  saleCurrencyId: string
+  saleMinorPrice: number
+  fallbackMinorPurchasePrice: number
+  fallbackPurchaseCurrencyId: string
+}): Promise<{ minorPurchasePrice: number, purchaseCurrencyId: string, profit: number, exchangeRate: number }> {
+  if (layers.length === 0) {
+    const calculated = await calculateProfit({
+      item: { price: saleMinorPrice, currency: saleCurrencyId },
+      purchasePrice: fallbackMinorPurchasePrice,
+      purchaseCurrency: fallbackPurchaseCurrencyId,
+    })
+    return {
+      minorPurchasePrice: fallbackMinorPurchasePrice,
+      purchaseCurrencyId: fallbackPurchaseCurrencyId,
+      profit: calculated.profit,
+      exchangeRate: calculated.exchangeRate,
+    }
+  }
+
+  const minorPurchasePrice = await weightedMinorUnitCostInCurrency(
+    layers.map(layer => ({
+      quantity: layer.quantity,
+      minorUnitCost: Number(layer.minorUnitCost),
+      currencyId: layer.currencyId,
+    })),
+    saleCurrencyId,
+    async (amount, fromCurrencyId, toCurrencyId) => {
+      const { convertedAmount } = await convertCurrency({
+        amount,
+        fromCurrencyId,
+        toCurrencyId,
+      })
+      return Math.round(convertedAmount)
+    },
+  ) ?? fallbackMinorPurchasePrice
+
+  const calculated = await calculateProfit({
+    item: { price: saleMinorPrice, currency: saleCurrencyId },
+    purchasePrice: minorPurchasePrice,
+    purchaseCurrency: saleCurrencyId,
+  })
+
+  return {
+    minorPurchasePrice,
+    purchaseCurrencyId: saleCurrencyId,
+    profit: calculated.profit,
+    exchangeRate: 1,
+  }
 }
 
 async function convertCurrency({
@@ -1011,16 +1647,20 @@ async function convertCurrency({
     return { convertedAmount: amount, rate: 1 }
   }
 
-  const { exchangeRates } = await ExchangeRateService.getExchangeRates({
-    filters: { fromCurrency: fromCurrencyId, toCurrency: toCurrencyId },
+  const { data: { items: exchangeRates } } = await ExchangeRateService.getExchangeRates({
+    payload: {
+      filters: { fromCurrencyId, toCurrencyId },
+      pagination: { current: 1, pageSize: 1, full: true },
+      sorters: { createdAt: 'desc' },
+    },
   })
 
-  if (!exchangeRates || !exchangeRates.length) {
+  if (exchangeRates.length === 0)
     throw new Error(`Exchange rate not found from ${fromCurrencyId} to ${toCurrencyId}`)
-  }
 
   const rate = exchangeRates[0].rate
-  return { convertedAmount: amount * rate, rate }
+
+  return { convertedAmount: Number.parseFloat((amount * rate).toFixed(2)), rate }
 }
 
 async function calculateProfit({
@@ -1028,34 +1668,392 @@ async function calculateProfit({
   purchasePrice,
   purchaseCurrency,
 }: {
-  item: any
+  item: { price: number, currency: string }
   purchasePrice: number
   purchaseCurrency: string
 }): Promise<{ profit: number, exchangeRate: number }> {
-  let sellingPrice = item.price
-
-  if (item.discountPercent && item.discountPercent > 0) {
-    sellingPrice -= (sellingPrice * item.discountPercent) / 100
-  }
-  else if (item.discountAmount && item.discountAmount > 0) {
-    sellingPrice -= item.discountAmount
-  }
+  const sellingCurrency = item.currency
 
   let convertedPurchasePrice = purchasePrice
   let exchangeRate = 1
 
-  if (purchaseCurrency !== item.currency) {
+  if (purchaseCurrency !== sellingCurrency) {
     const { convertedAmount, rate } = await convertCurrency({
       amount: purchasePrice,
       fromCurrencyId: purchaseCurrency,
-      toCurrencyId: item.currency,
+      toCurrencyId: sellingCurrency,
     })
+
     convertedPurchasePrice = convertedAmount
     exchangeRate = rate
   }
 
-  const unitProfit = sellingPrice - convertedPurchasePrice
-  const profit = unitProfit * item.quantity
+  const profit = item.price - convertedPurchasePrice
 
   return { profit, exchangeRate }
+}
+
+async function applyItemsDiff(params: {
+  orderId: string
+  warehouseId: string
+  items: {
+    id?: string
+    product: string
+    quantity: number
+    price: number
+    currency: string
+    basePrice: number
+    manualPrice?: number
+    discountAmount?: number
+    discountPercent?: number
+  }[]
+  userId: string
+  session: ClientSession
+}) {
+  const { orderId, warehouseId, items, userId, session } = params
+
+  const order = await OrderRepository.findOne({ payload: { id: orderId } })
+
+  const { items: currencies } = await CurrencyRepo.list(parseGetCurrency({ filters: { active: [true] } }))
+
+  if (!order)
+    throw new HttpError(400, 'Order not found', 'ORDER_NOT_FOUND')
+
+  const prevWarehouseId = order.warehouseId.toString()
+  const newWarehouseId = warehouseId.toString()
+
+  const oldItems = await OrderRepository.listItems({
+    payload: {
+      filters: { order: [orderId] },
+      pagination: { current: 1, pageSize: 1000, full: true },
+      hasProfitPermission: true,
+    },
+  })
+
+  const oldById = new Map(oldItems.items.map(i => [i._id.toString(), i]))
+
+  for (const newItem of items) {
+    if (newItem.id !== undefined && oldById.has(newItem.id)) {
+      const oldItem = oldById.get(newItem.id)!
+      const oldProductId = typeof oldItem.product === 'string' ? oldItem.product : oldItem.product._id.toString()
+      const oldQuantity = oldItem.quantity
+      const newQuantity = newItem.quantity
+      const stockChanged = oldQuantity !== newQuantity
+        || prevWarehouseId !== newWarehouseId
+        || oldProductId !== newItem.product
+
+      let minorPurchasePrice = Number(oldItem.minorPurchasePrice ?? oldItem.product.minorPurchasePrice)
+      let purchaseCurrencyId = oldItem.purchaseCurrency?.id ?? oldItem.product.purchaseCurrency.id
+      let postedLayers: Awaited<ReturnType<typeof StockLedger.post>>['layers'] | null = null
+
+      if (stockChanged) {
+        await StockLedger.cancel({
+          documentType: 'order',
+          documentId: orderId,
+          documentItemId: oldItem._id.toString(),
+          userId,
+          session,
+        })
+
+        if (newQuantity > 0) {
+          const stock = await StockLedger.post({
+            payload: {
+              fromKind: 'warehouse',
+              fromWarehouseId: newWarehouseId,
+              toKind: 'customer',
+              productId: newItem.product,
+              quantity: newQuantity,
+              documentType: 'order',
+              documentId: orderId,
+              documentItemId: oldItem._id.toString(),
+              userId,
+            },
+            session,
+          })
+          postedLayers = stock.layers
+        }
+      }
+
+      const product = await ProductsRepository.findById(newItem.product)
+
+      if (!product)
+        throw new HttpError(400, 'Product not found', 'PRODUCT_NOT_FOUND')
+
+      const currency = currencies.find(c => c.id === newItem.currency)
+
+      if (!currency)
+        throw new HttpError(400, 'Currency not found', 'CURRENCY_NOT_FOUND')
+
+      const saleMinorPrice = toMinor(newItem.price, currency.scale)
+      const cogs = postedLayers
+        ? await cogsFromLayers({
+            layers: postedLayers,
+            saleCurrencyId: newItem.currency,
+            saleMinorPrice,
+            fallbackMinorPurchasePrice: product.minorPurchasePrice,
+            fallbackPurchaseCurrencyId: product.purchaseCurrencyId,
+          })
+        : {
+            ...await calculateProfit({
+              item: { price: saleMinorPrice, currency: newItem.currency },
+              purchasePrice: minorPurchasePrice,
+              purchaseCurrency: purchaseCurrencyId,
+            }),
+            minorPurchasePrice,
+            purchaseCurrencyId,
+          }
+
+      minorPurchasePrice = cogs.minorPurchasePrice
+      purchaseCurrencyId = cogs.purchaseCurrencyId
+      const { profit, exchangeRate } = cogs
+
+      await OrderRepository.updateOneItem({
+        payload: {
+          id: oldItem._id.toString(),
+          productId: newItem.product,
+          quantity: newItem.quantity,
+          minorBasePrice: toMinor(newItem.basePrice, currency.scale),
+          minorManualPrice: toMinor(newItem.manualPrice ?? 0, currency.scale) ?? undefined,
+          minorDiscountAmount: toMinor(newItem.discountAmount ?? 0, currency.scale) ?? undefined,
+          discountPercent: newItem.discountPercent ?? undefined,
+          minorPrice: toMinor(newItem.price, currency.scale),
+          currencyId: newItem.currency,
+          minorPurchasePrice: toMinorType(minorPurchasePrice),
+          purchaseCurrencyId,
+          minorProfit: toMinorType(profit),
+          exchangeRate,
+        },
+        session,
+      })
+
+      oldById.delete(newItem.id)
+    }
+    else {
+      const product = await ProductsRepository.findById(newItem.product, session)
+
+      if (!product)
+        throw new HttpError(400, 'Product not found', 'PRODUCT_NOT_FOUND')
+
+      const currency = currencies.find(c => c.id === newItem.currency)
+      const purchaseCurrency = currencies.find(c => c.id === product.purchaseCurrencyId)
+
+      if (!currency || !purchaseCurrency)
+        throw new HttpError(400, 'Currency not found', 'CURRENCY_NOT_FOUND')
+
+      const itemId = uuidv4()
+      const stock = await StockLedger.post({
+        payload: {
+          fromKind: 'warehouse',
+          fromWarehouseId: newWarehouseId,
+          toKind: 'customer',
+          productId: newItem.product,
+          quantity: newItem.quantity,
+          documentType: 'order',
+          documentId: orderId,
+          documentItemId: itemId,
+          userId,
+        },
+        session,
+      })
+
+      const { purchaseCurrencyId, minorPurchasePrice, exchangeRate, profit } = await cogsFromLayers({
+        layers: stock.layers,
+        saleCurrencyId: newItem.currency,
+        saleMinorPrice: toMinor(newItem.price, currency.scale),
+        fallbackMinorPurchasePrice: product.minorPurchasePrice,
+        fallbackPurchaseCurrencyId: product.purchaseCurrencyId,
+      })
+
+      await OrderRepository.createOneItem({
+        payload: {
+          _id: itemId,
+          productId: newItem.product,
+          quantity: newItem.quantity,
+          minorManualPrice: toMinor(newItem.price, currency.scale),
+          minorBasePrice: toMinor(newItem.basePrice, currency.scale),
+          minorPrice: toMinor(newItem.price, currency.scale),
+          minorPurchasePrice: toMinorType(minorPurchasePrice),
+          minorProfit: toMinorType(profit),
+          minorDiscountAmount: newItem.discountAmount !== undefined ? toMinor(newItem.discountAmount, currency.scale) : toMinorType(0),
+          discountPercent: newItem.discountPercent,
+          currencyId: newItem.currency,
+          orderId,
+          purchaseCurrencyId,
+          exchangeRate,
+          createdBy: userId,
+        },
+        session,
+      })
+    }
+  }
+
+  for (const [, oldItem] of oldById) {
+    await OrderRepository.updateOneItem({
+      payload: {
+        id: oldItem._id,
+        removed: true,
+        removedBy: userId,
+      },
+      session,
+    })
+
+    await StockLedger.cancel({
+      documentType: 'order',
+      documentId: orderId,
+      documentItemId: oldItem._id.toString(),
+      userId,
+      session,
+    })
+  }
+}
+
+async function applyPaymentsDiff(params: {
+  orderId: string
+  clientId?: string
+  payments: {
+    id?: string
+    cashregister: string
+    cashregisterAccount: string
+    amount: number
+    currency: string
+    comment?: string
+  }[]
+  user: AuthUser
+  session: ClientSession
+}) {
+  const { orderId, clientId, payments, user, session } = params
+  const oldPayments = await OrderRepository.listPayments({
+    payload: parseGetOrderPayments({ filters: { order: [orderId] }, pagination: { full: true } }),
+  })
+  const oldById = new Map(oldPayments.items.map(item => [item._id, mapOrderPaymentRepoToDTO(item)]))
+
+  for (const payment of payments) {
+    if (payment.id !== undefined && oldById.has(payment.id)) {
+      const oldPayment = oldById.get(payment.id)!
+      const unchanged = payment.amount === oldPayment.amount
+        && payment.currency === oldPayment.currency.id
+        && payment.cashregisterAccount === oldPayment.cashregisterAccount.id
+        && payment.cashregister === oldPayment.cashregister.id
+      if (!unchanged) {
+        await PaymentApplicationRepo.cancelById({ id: oldPayment.id, cancelledBy: user.id })
+        await postOrderCashAndApply({ clientId, orderId, payment, user, session })
+      }
+      oldById.delete(payment.id)
+      continue
+    }
+
+    await postOrderCashAndApply({ clientId, orderId, payment, user, session })
+  }
+
+  for (const [, oldPayment] of oldById) {
+    await PaymentApplicationRepo.cancelById({ id: oldPayment.id, cancelledBy: user.id })
+  }
+}
+
+async function postOrderCashAndApply({
+  clientId,
+  orderId,
+  payment,
+  user,
+  session,
+}: {
+  clientId?: string
+  orderId: string
+  payment: {
+    cashregister: string
+    cashregisterAccount: string
+    amount: number
+    currency: string
+    comment?: string
+  }
+  user: AuthUser
+  session?: ClientSession
+}) {
+  const currency = await CurrencyRepo.findOne({ _id: payment.currency })
+  if (currency === null)
+    throw new HttpError(400, 'Currency not found', 'CURRENCY_NOT_FOUND')
+
+  const onClient = Boolean(clientId)
+  const created = await MoneyTransactionService.createTransaction({
+    payload: {
+      type: 'income',
+      direction: 'in',
+      accountId: payment.cashregisterAccount,
+      cashregisterId: payment.cashregister,
+      sourceModel: onClient ? 'client' : 'order',
+      sourceId: onClient ? clientId : orderId,
+      currencyId: payment.currency,
+      amount: payment.amount,
+      description: payment.comment ?? `Payment for order ${orderId}`,
+    },
+    session,
+    user,
+  })
+
+  await PaymentApplicationRepo.createOne({
+    partyType: 'client',
+    partyId: onClient ? clientId! : orderId,
+    documentType: 'order',
+    documentId: orderId,
+    moneyTransactionId: created.data.id,
+    currencyId: payment.currency,
+    minorAmount: toMinor(payment.amount, currency.scale),
+    comment: payment.comment,
+    createdBy: user.id,
+  }, session)
+}
+
+function resolveOrderFiles({
+  files,
+  uploadedFilesIds,
+  uploadedFiles,
+}: {
+  files: Array<{
+    id?: string
+    filename?: string
+    name: string
+    type: string
+    path?: string
+    isNew?: boolean
+  }>
+  uploadedFilesIds?: string[]
+  uploadedFiles: Express.Multer.File[]
+}) {
+  const parsedUploadedFiles = (uploadedFilesIds ?? []).map((fileId, index) => {
+    if (uploadedFiles[index] === undefined)
+      return undefined
+
+    return {
+      id: fileId,
+      path: uploadedFiles[index].path,
+      filename: uploadedFiles[index].filename,
+      name: decodeUploadFilename(uploadedFiles[index].originalname),
+      type: uploadedFiles[index].mimetype,
+    }
+  }).filter(item => item !== undefined)
+
+  return files.map((file) => {
+    if (file.isNew) {
+      const uploaded = parsedUploadedFiles.find(item => item.id === file.id)
+      if (!uploaded)
+        return undefined
+
+      return {
+        path: uploaded.path,
+        filename: uploaded.filename,
+        name: uploaded.name,
+        type: uploaded.type,
+      }
+    }
+
+    if (file.filename === undefined || file.filename === null)
+      return undefined
+
+    return {
+      path: path.join(STORAGE_PATHS.orderFiles, file.filename),
+      filename: file.filename,
+      name: file.name,
+      type: file.type,
+    }
+  }).filter(item => item !== undefined)
 }

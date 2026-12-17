@@ -1,107 +1,58 @@
-import type PDFDocument from 'pdfkit'
-import type { Code, DateRange, IdType, Message, Pagination, Sorter, Status } from './common.type'
+import type {
+  getBarcodeByCodeSchema,
+} from '@remnant/shared'
+import type { z } from 'zod'
+import type {
+  barcodeDBPopulatedSchema,
+  barcodeDBSchema,
+  createBarcodeRepoSchema,
+  editBarcodeRepoSchema,
+} from '@/schemas/'
+import {
+  createBarcodeSchema,
+  editBarcodeSchema,
+  getBarcodesSchema,
+  printBarcodeSchema,
+  removeBarcodesSchema,
+} from '@remnant/shared'
 
-export interface Barcode {
-  code: string
-  products: {
-    id: IdType
-    quantity: number
-  }[]
-  active: boolean
-  removed: boolean
-  createdAt: Date
-  updatedAt: Date
+export type BarcodeDB = z.infer<typeof barcodeDBSchema>
+
+export type BarcodeDBPopulated = z.infer<typeof barcodeDBPopulatedSchema>
+
+export type GetBarcodesPayload = z.output<typeof getBarcodesSchema>
+export function parseGetBarcodes(x: unknown): GetBarcodesPayload {
+  return getBarcodesSchema.parse(x)
 }
 
-export interface getBarcodesResult {
-  status: Status
-  code: Code
-  message: Message
-  barcodes: Barcode[]
-  barcodesCount: number
+export type CreateBarcodesPayload = z.output<typeof createBarcodeSchema>
+export function parseCreateBarcodes(x: unknown): CreateBarcodesPayload {
+  return createBarcodeSchema.parse(x)
 }
 
-export interface getBarcodesFilters {
-  id?: IdType
-  code?: string
-  products?: IdType[]
-  active?: boolean[]
-  createdAt?: DateRange
-  updatedAt?: DateRange
+export type EditBarcodesPayload = z.output<typeof editBarcodeSchema>
+export function parseEditBarcodes(x: unknown): EditBarcodesPayload {
+  return editBarcodeSchema.parse(x)
 }
 
-export interface getBarcodesSorters {
-  code?: Sorter
-  active?: Sorter
-  createdAt?: Sorter
-  updatedAt?: Sorter
+export type RemoveBarcodesPayload = z.output<typeof removeBarcodesSchema>
+export function parseRemoveBarcodes(x: unknown): RemoveBarcodesPayload {
+  return removeBarcodesSchema.parse(x)
 }
 
-export interface getBarcodesParams {
-  filters?: Partial<getBarcodesFilters>
-  sorters?: Partial<getBarcodesSorters>
-  pagination?: Partial<Pagination>
+export type PrintBarcodePayload = z.output<typeof printBarcodeSchema>
+export function parsePrintBarcode(x: unknown): PrintBarcodePayload {
+  return printBarcodeSchema.parse(x)
 }
 
-export interface createBarcodeResult {
-  status: Status
-  code: Code
-  message: Message
-  barcode: Barcode
-}
+export type GetBarcodesRepoPayload = GetBarcodesPayload
+export interface GetBarcodesRepoResult { items: BarcodeDBPopulated[], total: number, page: number, pageSize: number }
 
-export interface createBarcodeParams {
-  code?: string
-  products: {
-    id: IdType
-    quantity: number
-  }[]
-  active?: boolean
-}
+export type CreateBarcodesRepoPayload = z.output<typeof createBarcodeRepoSchema>
 
-export interface editBarcodeResult {
-  status: Status
-  code: Code
-  message: Message
-  barcode: Barcode
-}
+export type EditBarcodesRepoPayload = z.output<typeof editBarcodeRepoSchema>
 
-export interface editBarcodeParams {
-  id: IdType
-  code: string
-  products: {
-    id: IdType
-    quantity: number
-  }[]
-  active?: boolean
-}
+export type GetBarcodeByCodePayload = z.output<typeof getBarcodeByCodeSchema>
 
-export interface removeBarcodesResult {
-  status: Status
-  code: Code
-  message: Message
-}
-
-export interface removeBarcodesParams {
-  ids: IdType[]
-}
-
-export interface printBarcodeResult {
-  status: Status
-  code: Code
-  message: Message
-  doc: typeof PDFDocument
-}
-
-export interface printBarcodeParams {
-  id: IdType
-  size?: string
-  language?: string
-}
-
-export interface generateCodeResult {
-  status: Status
-  code: Code
-  message: Message
-  barcode: string
-}
+export type GetBarcodeByCodeRepoPayload = GetBarcodeByCodePayload
+export interface GetBarcodeByCodeRepoResult { items: BarcodeDBPopulated[], total: number, page: number, pageSize: number }

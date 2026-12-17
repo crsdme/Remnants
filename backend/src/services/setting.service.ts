@@ -1,69 +1,126 @@
-import type * as SettingTypes from '../types/setting.type'
-import { SettingModel } from '../models'
-import { HttpError } from '../utils/httpError'
-import { buildQuery } from '../utils/queryBuilder'
+import type {
+  AuthUser,
+  CreateSettingResponse,
+  EditSettingResponse,
+  GetSettingsResponse,
+  RemoveSettingResponse,
+} from '@remnant/shared'
+import type {
+  CreateSettingRepoPayload,
+  EditSettingRepoPayload,
+  GetSettingsRepoPayload,
+} from '@/types/'
+import { mapSettingToDTO } from '@/mappers/'
+import * as SettingRepo from '@/repositories/setting.repo'
+import * as AuditLogsService from '@/services/audit-logs.service'
+import { HttpError } from '@/utils/'
 
-export async function get(payload: SettingTypes.getSettingsParams): Promise<SettingTypes.getSettingsResult> {
-  const {
-    key = '',
-    scope = '',
-    isPublic = true,
-  } = payload.filters || {}
+function toSettingValue(value: unknown): string {
+  if (value == null)
+    return ''
+  if (typeof value === 'string')
+    return value
+  if (typeof value === 'boolean' || typeof value === 'number')
+    return String(value)
+  return JSON.stringify(value)
+}
 
-  const filterRules = {
-    key: { type: 'string' },
-    scope: { type: 'string' },
-    isPublic: { type: 'exact' },
-  } as const
+export async function get({ payload }: { payload: GetSettingsRepoPayload }): Promise<GetSettingsResponse> {
+  const { items, total, page, pageSize } = await SettingRepo.list(payload)
 
-  const query = buildQuery({
-    filters: { key, scope, isPublic },
-    rules: filterRules,
-    removed: false,
-  })
-
-  const pipeline = [
-    {
-      $match: query,
-    },
-    {
-      $facet: {
-        settings: [],
-        totalCount: [
-          { $count: 'count' },
-        ],
+  return {
+    status: 'success',
+    code: 'SETTINGS_FETCHED',
+    message: 'Settings fetched',
+    data: {
+      items,
+      pagination: {
+        page,
+        pageSize,
+        total,
       },
     },
-  ]
-
-  const settingsRaw = await SettingModel.aggregate(pipeline).exec()
-
-  const settings = settingsRaw[0].settings.map((doc: any) => SettingModel.hydrate(doc))
-  const settingsCount = settingsRaw[0].totalCount[0]?.count || 0
-
-  return { status: 'success', code: 'SETTINGS_FETCHED', message: 'Settings fetched', settings, settingsCount }
+  }
 }
 
-export async function create(payload: SettingTypes.createSettingParams): Promise<SettingTypes.createSettingResult> {
-  const setting = await SettingModel.create(payload)
+export async function create({ payload, user }: { payload: CreateSettingRepoPayload, user?: AuthUser }): Promise<CreateSettingResponse> {
+  const setting = await SettingRepo.createOne(payload)
 
-  return { status: 'success', code: 'SETTING_CREATED', message: 'Setting created', setting }
+  await AuditLogsService.record({
+    resourceType: 'setting',
+    resourceId: setting._id.toString(),
+    action: 'create',
+    before: null,
+    after: setting,
+    createdBy: user?.id,
+  })
+
+  return {
+    status: 'success',
+    code: 'SETTING_CREATED',
+    message: 'Setting created',
+    data: mapSettingToDTO(setting),
+  }
 }
 
-export async function edit(payload: SettingTypes.editSettingParams): Promise<SettingTypes.editSettingResult> {
-  const { key } = payload
+export async function edit({ payload, user }: { payload: EditSettingRepoPayload, user?: AuthUser }): Promise<EditSettingResponse> {
+  const nextValue = toSettingValue(payload.value)
+  const existing = payload.id != null && payload.id !== ''
+    ? await SettingRepo.findById(payload.id)
+    : await SettingRepo.findByKey(payload.key)
 
-  const setting = await SettingModel.findOneAndUpdate({ key }, { $set: payload })
+  const setting = existing
+    ? await SettingRepo.updateById(String(existing._id), {
+        key: payload.key,
+        value: nextValue,
+        ...(payload.isPublic !== undefined ? { isPublic: payload.isPublic } : {}),
+        ...(payload.scope !== undefined ? { scope: payload.scope } : {}),
+      })
+    : await SettingRepo.createOne({
+        key: payload.key,
+        value: nextValue,
+        scope: payload.scope ?? 'delivery',
+        isPublic: payload.isPublic ?? true,
+        description: payload.key,
+      })
 
-  if (!setting) {
+  if (!setting)
     throw new HttpError(400, 'Setting not edited', 'SETTING_NOT_EDITED')
+
+  await AuditLogsService.record({
+    resourceType: 'setting',
+    resourceId: setting._id.toString(),
+    action: existing ? 'edit' : 'create',
+    before: existing,
+    after: setting,
+    createdBy: user?.id,
+  })
+
+  return {
+    status: 'success',
+    code: 'SETTING_EDITED',
+    message: 'Setting edited',
+    data: mapSettingToDTO(setting),
+  }
+}
+
+export async function remove({ id, user }: { id: string, user?: AuthUser }): Promise<RemoveSettingResponse> {
+  const setting = await SettingRepo.removeById(id)
+
+  if (setting) {
+    await AuditLogsService.record({
+      resourceType: 'setting',
+      resourceId: id,
+      action: 'remove',
+      before: setting,
+      after: null,
+      createdBy: user?.id,
+    })
   }
 
-  return { status: 'success', code: 'SETTING_EDITED', message: 'Setting edited', setting }
-}
-
-export async function remove(): Promise<SettingTypes.removeSettingsResult> {
-  await SettingModel.deleteMany({})
-
-  return { status: 'success', code: 'SETTINGS_REMOVED', message: 'Settings removed' }
+  return {
+    status: 'success',
+    code: 'SETTINGS_REMOVED',
+    message: 'Settings removed',
+  }
 }

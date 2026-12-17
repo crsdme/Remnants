@@ -1,9 +1,5 @@
 import { Plus } from 'lucide-react'
 
-import { useTranslation } from 'react-i18next'
-
-import { useLanguageQuery } from '@/api/hooks'
-import { PermissionGate } from '@/components'
 import {
   Button,
   Sheet,
@@ -13,12 +9,15 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui'
-import { useProductPropertiesContext } from '@/contexts'
-
+import { useAuthContext } from '@/contexts'
+import { hasPermission } from '@/utils/helpers/permission'
+import { useLocale } from '@/utils/hooks'
+import { useProductPropertiesContext } from '../context'
 import { ProductOptionForm, ProductPropertyForm } from './form'
 
 export function ActionBar() {
-  const { t } = useTranslation()
+  const { t } = useLocale()
+  const { permissions } = useAuthContext()
 
   const {
     isLoading,
@@ -26,24 +25,18 @@ export function ActionBar() {
     isPropertyEdit,
     isOptionModalOpen,
     isOptionsEdit,
-    selectedProperty,
     openPropertyModal,
     closePropertyModal,
     closeOptionsModal,
-    optionForm,
-    propertyForm,
-    submitOptionsForm,
-    submitProductPropertyForm,
   } = useProductPropertiesContext()
 
-  const { data: { languages = [] } = {} } = useLanguageQuery(
-    { pagination: { full: true } },
-    { options: {
-      select: response => ({
-        languages: response.data.languages,
-      }),
-    } },
-  )
+  const canCreateProperty = hasPermission(permissions, 'productProperty.create')
+  const canEditProperty = hasPermission(permissions, 'productProperty.edit')
+  const canOpenPropertyForm = canCreateProperty || canEditProperty
+
+  const canCreateOption = hasPermission(permissions, 'productPropertyOption.create')
+  const canEditOption = hasPermission(permissions, 'productPropertyOption.edit')
+  const canOpenOptionForm = canCreateOption || canEditOption
 
   return (
     <div className="flex items-center justify-between flex-wrap gap-2">
@@ -53,7 +46,7 @@ export function ActionBar() {
       </div>
       <div className="flex items-center flex-wrap gap-2">
 
-        <PermissionGate permission={['product-properties-options.create']}>
+        {canOpenOptionForm && (
           <Sheet open={isOptionModalOpen} onOpenChange={() => closeOptionsModal()}>
             <SheetContent className="sm:max-w-xl w-full overflow-y-auto" side="right">
               <SheetHeader>
@@ -63,27 +56,22 @@ export function ActionBar() {
                 </SheetDescription>
               </SheetHeader>
               <div className="w-full pb-4 px-4">
-                <ProductOptionForm
-                  form={optionForm}
-                  languages={languages}
-                  isLoading={isLoading}
-                  onSubmit={submitOptionsForm}
-                  closeModal={closeOptionsModal}
-                  selectedProperty={selectedProperty}
-                />
+                <ProductOptionForm />
               </div>
             </SheetContent>
           </Sheet>
-        </PermissionGate>
+        )}
 
-        <PermissionGate permission={['product-properties.create']}>
+        {canOpenPropertyForm && (
           <Sheet open={isPropertyModalOpen} onOpenChange={() => closePropertyModal()}>
-            <SheetTrigger asChild>
-              <Button onClick={() => openPropertyModal()} disabled={isLoading}>
-                <Plus />
-                {t('page.product-properties.button.create')}
-              </Button>
-            </SheetTrigger>
+            {canCreateProperty && (
+              <SheetTrigger asChild>
+                <Button onClick={() => openPropertyModal()} disabled={isLoading}>
+                  <Plus />
+                  {t('page.product-properties.button.create')}
+                </Button>
+              </SheetTrigger>
+            )}
             <SheetContent className="sm:max-w-xl w-full overflow-y-auto" side="right">
               <SheetHeader>
                 <SheetTitle>{t(`page.product-properties.form.title.${isPropertyEdit ? 'edit' : 'create'}`)}</SheetTitle>
@@ -92,17 +80,11 @@ export function ActionBar() {
                 </SheetDescription>
               </SheetHeader>
               <div className="w-full pb-4 px-4">
-                <ProductPropertyForm
-                  form={propertyForm}
-                  languages={languages}
-                  isLoading={isLoading}
-                  onSubmit={submitProductPropertyForm}
-                  closeModal={closePropertyModal}
-                />
+                <ProductPropertyForm />
               </div>
             </SheetContent>
           </Sheet>
-        </PermissionGate>
+        )}
       </div>
     </div>
   )

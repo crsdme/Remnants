@@ -1,119 +1,103 @@
-import type * as ProductPropertyGroupTypes from '../types/product-property-group.type'
-import { ProductPropertyGroupModel } from '../models'
-import { HttpError } from '../utils/httpError'
-import { buildQuery, buildSortQuery } from '../utils/queryBuilder'
+import type {
+  AuthUser,
+  CreateProductPropertyGroupResponse,
+  EditProductPropertyGroupResponse,
+  GetProductPropertyGroupsResponse,
+  RemoveProductPropertyGroupsResponse,
+} from '@remnant/shared'
+import type {
+  CreateProductPropertyGroupPayload,
+  EditProductPropertyGroupPayload,
+  GetProductPropertyGroupsPayload,
+  RemoveProductPropertyGroupPayload,
+} from '@/types/'
+import { mapProductPropertyGroupToDTO } from '@/mappers/'
+import * as ProductPropertyGroupRepo from '@/repositories/product-property-group.repo'
+import * as AuditLogsService from '@/services/audit-logs.service'
+import { HttpError } from '@/utils/'
 
-export async function get(payload: ProductPropertyGroupTypes.getProductPropertyGroupsParams): Promise<ProductPropertyGroupTypes.getProductPropertyGroupsResult> {
-  const { current = 1, pageSize = 10 } = payload.pagination || {}
+export async function get({ payload }: { payload: GetProductPropertyGroupsPayload }): Promise<GetProductPropertyGroupsResponse> {
+  const { items, total, page, pageSize } = await ProductPropertyGroupRepo.list(payload)
 
-  const {
-    names = '',
-    language = 'en',
-    productProperties = undefined,
-    active = undefined,
-    priority = undefined,
-    createdAt = {
-      from: undefined,
-      to: undefined,
+  return {
+    status: 'success',
+    code: 'PRODUCT_PROPERTY_GROUPS_FETCHED',
+    message: 'Product property groups fetched',
+    data: {
+      items,
+      pagination: {
+        page,
+        pageSize,
+        total,
+      },
     },
-    updatedAt = {
-      from: undefined,
-      to: undefined,
-    },
-  } = payload.filters || {}
+  }
+}
 
-  const sorters = buildSortQuery(payload.sorters || {}, { priority: 1 })
+export async function create({ payload, user }: { payload: CreateProductPropertyGroupPayload, user?: AuthUser }): Promise<CreateProductPropertyGroupResponse> {
+  const item = await ProductPropertyGroupRepo.createOne(payload)
 
-  const filterRules = {
-    names: { type: 'string', langAware: true },
-    active: { type: 'array' },
-    priority: { type: 'exact' },
-    productProperties: { type: 'array' },
-    createdAt: { type: 'dateRange' },
-    updatedAt: { type: 'dateRange' },
-  } as const
-
-  const query = buildQuery({
-    filters: { names, active, priority, productProperties, createdAt, updatedAt },
-    rules: filterRules,
-    language,
+  await AuditLogsService.record({
+    resourceType: 'product-property-group',
+    resourceId: item._id.toString(),
+    action: 'create',
+    before: null,
+    after: item,
+    createdBy: user?.id,
   })
 
-  const pipeline = [
-    {
-      $match: query,
-    },
-    {
-      $lookup: {
-        from: 'product-properties',
-        localField: 'productProperties',
-        foreignField: '_id',
-        as: 'productProperties',
-      },
-    },
-    {
-      $set: {
-        productProperties: {
-          $sortArray: {
-            input: '$productProperties',
-            sortBy: { priority: 1 },
-          },
-        },
-      },
-    },
-    {
-      $sort: sorters,
-    },
-    {
-      $facet: {
-        productPropertyGroups: [
-          { $skip: (current - 1) * pageSize },
-          { $limit: pageSize },
-        ],
-        totalCount: [
-          { $count: 'count' },
-        ],
-      },
-    },
-  ]
-
-  const productPropertyGroupsRaw = await ProductPropertyGroupModel.aggregate(pipeline).exec()
-
-  const productPropertyGroups = productPropertyGroupsRaw[0].productPropertyGroups.map((doc: any) => ProductPropertyGroupModel.hydrate(doc))
-  const productPropertyGroupsCount = productPropertyGroupsRaw[0].totalCount[0]?.count || 0
-
-  return { status: 'success', code: 'PRODUCT_PROPERTY_GROUPS_FETCHED', message: 'Product property groups fetched', productPropertyGroups, productPropertyGroupsCount }
+  return {
+    status: 'success',
+    code: 'PRODUCT_PROPERTY_GROUP_CREATED',
+    message: 'Product property group created',
+    data: mapProductPropertyGroupToDTO(item.toObject()),
+  }
 }
 
-export async function create(payload: ProductPropertyGroupTypes.createProductPropertyGroupParams): Promise<ProductPropertyGroupTypes.createProductPropertyGroupResult> {
-  const productPropertyGroup = await ProductPropertyGroupModel.create(payload)
+export async function edit({ payload, user }: { payload: EditProductPropertyGroupPayload, user?: AuthUser }): Promise<EditProductPropertyGroupResponse> {
+  const before = await ProductPropertyGroupRepo.findById(payload.id)
+  const item = await ProductPropertyGroupRepo.updateById(payload.id, payload)
 
-  return { status: 'success', code: 'PRODUCT_PROPERTY_GROUP_CREATED', message: 'Product property group created', productPropertyGroup }
+  if (item === null)
+    throw new HttpError(400, 'Product property group not found', 'PRODUCT_PROPERTY_GROUP_NOT_FOUND')
+
+  await AuditLogsService.record({
+    resourceType: 'product-property-group',
+    resourceId: item._id.toString(),
+    action: 'edit',
+    before,
+    after: item,
+    createdBy: user?.id,
+  })
+
+  return {
+    status: 'success',
+    code: 'PRODUCT_PROPERTY_GROUP_EDITED',
+    message: 'Product property group edited',
+    data: mapProductPropertyGroupToDTO(item),
+  }
 }
 
-export async function edit(payload: ProductPropertyGroupTypes.editProductPropertyGroupParams): Promise<ProductPropertyGroupTypes.editProductPropertyGroupResult> {
-  const { id } = payload
+export async function remove({ payload, user }: { payload: RemoveProductPropertyGroupPayload, user?: AuthUser }): Promise<RemoveProductPropertyGroupsResponse> {
+  for (const id of payload.ids) {
+    const productPropertyGroups = await ProductPropertyGroupRepo.removeById(id)
 
-  const productPropertyGroup = await ProductPropertyGroupModel.findOneAndUpdate({ _id: id }, payload)
+    if (!productPropertyGroups)
+      throw new HttpError(400, 'Product property groups not removed', 'PRODUCT_PROPERTY_GROUPS_NOT_REMOVED')
 
-  if (!productPropertyGroup) {
-    throw new HttpError(400, 'Product property group not edited', 'PRODUCT_PROPERTY_GROUP_NOT_EDITED')
+    await AuditLogsService.record({
+      resourceType: 'product-property-group',
+      resourceId: id,
+      action: 'remove',
+      before: productPropertyGroups,
+      after: null,
+      createdBy: user?.id,
+    })
   }
 
-  return { status: 'success', code: 'PRODUCT_PROPERTY_GROUP_EDITED', message: 'Product property group edited', productPropertyGroup }
-}
-
-export async function remove(payload: ProductPropertyGroupTypes.removeProductPropertyGroupsParams): Promise<ProductPropertyGroupTypes.removeProductPropertyGroupsResult> {
-  const { ids } = payload
-
-  const productPropertyGroups = await ProductPropertyGroupModel.updateMany(
-    { _id: { $in: ids } },
-    { $set: { removed: true } },
-  )
-
-  if (!productPropertyGroups) {
-    throw new HttpError(400, 'Product property groups not removed', 'PRODUCT_PROPERTY_GROUPS_NOT_REMOVED')
+  return {
+    status: 'success',
+    code: 'PRODUCT_PROPERTY_GROUPS_REMOVED',
+    message: 'Product property groups removed',
   }
-
-  return { status: 'success', code: 'PRODUCT_PROPERTY_GROUPS_REMOVED', message: 'Product property groups removed' }
 }

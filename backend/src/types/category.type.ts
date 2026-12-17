@@ -1,134 +1,40 @@
-import type { Buffer } from 'node:buffer'
-import type { SUPPORTED_LANGUAGES_TYPE } from '../config/constants'
-import type { Code, DateRange, IdType, LanguageString, Message, Pagination, Sorter, Status } from './common.type'
+import type {
+  CategoryDTO,
+} from '@remnant/shared'
+import type { z } from 'zod'
+import type { categoryDBSchema } from '../schemas'
+import {
+  createCategorySchema,
+  editCategorySchema,
+  getCategoriesSchema,
+  removeCategoriesSchema,
+} from '@remnant/shared'
 
-export interface Category {
-  id: IdType
-  names: LanguageString
-  priority: number
-  parent: IdType
-  active: boolean
-  removed: boolean
-  createdAt: Date
-  updatedAt: Date
+export type CategoryDB = z.infer<typeof categoryDBSchema>
+
+export type GetCategoriesPayload = z.output<typeof getCategoriesSchema>
+export function parseGetCategories(x: unknown): GetCategoriesPayload {
+  return getCategoriesSchema.parse(x)
 }
 
-export interface getCategoriesResult {
-  status: Status
-  code: Code
-  message: Message
-  categories: Category[]
-  categoriesCount: number
+export type CreateCategoryPayload = z.output<typeof createCategorySchema>
+export function parseCreateCategory(x: unknown): CreateCategoryPayload {
+  return createCategorySchema.parse(x)
 }
 
-export interface getCategoriesFilters {
-  names: LanguageString
-  language: SUPPORTED_LANGUAGES_TYPE
-  active: boolean[]
-  priority: number
-  parent: IdType
-  createdAt: DateRange
-  updatedAt: DateRange
+export type EditCategoryPayload = z.output<typeof editCategorySchema>
+export function parseEditCategory(x: unknown): EditCategoryPayload {
+  return editCategorySchema.parse(x)
 }
 
-export interface getCategoriesSorters {
-  names: Sorter
-  active: Sorter
-  priority: Sorter
-  parent: Sorter
-  updatedAt: Sorter
-  createdAt: Sorter
+export type RemoveCategoriesPayload = z.output<typeof removeCategoriesSchema>
+export function parseRemoveCategories(x: unknown): RemoveCategoriesPayload {
+  return removeCategoriesSchema.parse(x)
 }
 
-export interface getCategoriesParams {
-  filters?: Partial<getCategoriesFilters>
-  sorters?: Partial<getCategoriesSorters>
-  pagination?: Partial<Pagination>
-  isTree?: boolean
-}
+export type GetCategoriesRepoPayload = GetCategoriesPayload
+export interface GetCategoriesRepoResult { items: CategoryDTO[], total: number, page: number, pageSize: number }
 
-export interface createCategoryResult {
-  status: Status
-  code: Code
-  message: Message
-  category: Category
-}
+export type CreateCategoriesRepoPayload = CreateCategoryPayload
 
-export interface createCategoryParams {
-  names: LanguageString
-  priority?: number
-  parent?: IdType
-  active?: boolean
-}
-
-export interface editCategoryResult {
-  status: Status
-  code: Code
-  message: Message
-  category: Category
-}
-
-export interface editCategoryParams {
-  id: IdType
-  names: LanguageString
-  priority?: number
-  parent?: IdType
-  active?: boolean
-}
-
-export interface removeCategoriesResult {
-  status: Status
-  code: Code
-  message: Message
-}
-
-export interface removeCategoriesParams {
-  ids: IdType[]
-}
-
-export interface batchCategoriesResult {
-  status: Status
-  code: Code
-  message: Message
-}
-
-export interface batchCategoriesParams {
-  ids: IdType[]
-  filters: Partial<getCategoriesFilters>
-  params: {
-    column: string
-    value: string | number | boolean | LanguageString
-  }[]
-}
-
-export interface importCategoriesResult {
-  status: Status
-  code: Code
-  message: Message
-  categoryIds: IdType[]
-}
-
-export interface importCategoriesParams {
-  file: Express.Multer.File
-}
-
-export interface duplicateCategoryResult {
-  status: Status
-  code: Code
-  message: Message
-}
-
-export interface duplicateCategoryParams {
-  ids: IdType[]
-}
-
-export interface exportCategoriesResult {
-  status: Status
-  code: Code
-  message: Message
-  buffer: Buffer
-}
-
-export interface exportCategoriesParams {
-  ids?: IdType[]
-}
+export type EditCategoriesRepoPayload = EditCategoryPayload

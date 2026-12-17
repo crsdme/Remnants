@@ -1,694 +1,360 @@
-import type { RequestUser } from '../types/common.type'
-import type * as WarehouseTransactionTypes from '../types/warehouse-transaction.type'
-import { STORAGE_URLS } from '../config/constants'
-import { BarcodeModel, WarehouseTransactionItemModel, WarehouseTransactionModel } from '../models'
-import { buildQuery, buildSortQuery } from '../utils/queryBuilder'
-import * as QuantityService from './quantity.service'
+import type {
+  AuthUser,
+  CreateWarehouseTransactionResponse,
+  EditWarehouseTransactionResponse,
+  GetWarehouseTransactionDetailsResponse,
+  GetWarehouseTransactionsItemsResponse,
+  GetWarehouseTransactionsResponse,
+  ReceiveWarehouseTransactionResponse,
+  RemoveWarehouseTransactionsResponse,
+  ScanBarcodeToDraftResponse,
+} from '@remnant/shared'
+import type {
+  CreateWarehouseTransactionPayload,
+  EditWarehouseTransactionPayload,
+  GetWarehouseTransactionDetailsPayload,
+  GetWarehouseTransactionsItemsPayload,
+  GetWarehouseTransactionsPayload,
+  ReceiveWarehouseTransactionPayload,
+  RemoveWarehouseTransactionsPayload,
+  ScanBarcodeToDraftPayload,
+} from '@/types/'
+import { mapWarehouseTransactionItemRepoToDTO } from '@/mappers/warehouse-transaction.mapper'
+import * as ProcurementRepo from '@/repositories/procurement.repo'
+import * as ProductsRepository from '@/repositories/products.repo'
+import * as UserAccessRepo from '@/repositories/user-access.repo'
+import * as WarehouseTransactionRepo from '@/repositories/warehouse-transaction.repo'
+import * as AuditLogsService from '@/services/audit-logs.service'
+import * as BarcodeService from '@/services/barcode.service'
+import * as ProcurementService from '@/services/procurement.service'
+import * as StockLedger from '@/services/stock-ledger.service'
+import { parseGetBarcodes, parseGetWarehouseTransactions, parseGetWarehouseTransactionsItems } from '@/types/'
+import { assertEntityCapability, assertEntityInAccess, getEntityIdsForUser } from '@/utils'
+import { HttpError } from '@/utils/httpError'
 
-export async function get(payload: WarehouseTransactionTypes.getWarehouseTransactionsParams): Promise<WarehouseTransactionTypes.getWarehouseTransactionsResult> {
-  const { current = 1, pageSize = 10 } = payload.pagination || {}
+export async function get({
+  payload,
+  user,
+}: {
+  payload: GetWarehouseTransactionsPayload
+  user: AuthUser
+}): Promise<GetWarehouseTransactionsResponse> {
+  const access = await UserAccessRepo.getScopesByUserId(user.id)
+  const warehouseIds = getEntityIdsForUser(access, 'warehouses', user)
 
-  const {
-    createdAt = {
-      from: undefined,
-      to: undefined,
-    },
-    updatedAt = {
-      from: undefined,
-      to: undefined,
-    },
-  } = payload.filters || {}
+  const { items, total, page, pageSize } = await WarehouseTransactionRepo.list(payload, { warehouseIds })
 
-  const filterRules = {
-    createdAt: { type: 'dateRange' },
-    updatedAt: { type: 'dateRange' },
-  } as const
-
-  const query = buildQuery({
-    filters: { createdAt, updatedAt },
-    rules: filterRules,
-    removed: false,
-  })
-
-  const sorters = buildSortQuery(payload.sorters || {}, { createdAt: -1 })
-
-  const pipeline = [
-    {
-      $match: query,
-    },
-    {
-      $sort: sorters,
-    },
-    {
-      $lookup: {
-        from: 'warehouses',
-        localField: 'fromWarehouse',
-        foreignField: '_id',
-        as: 'fromWarehouse',
+  return {
+    status: 'success',
+    code: 'WAREHOUSE_TRANSACTIONS_FETCHED',
+    message: 'Warehouse transactions fetched',
+    data: {
+      items,
+      pagination: {
+        total,
+        page,
+        pageSize,
       },
     },
-    {
-      $lookup: {
-        from: 'warehouses',
-        localField: 'toWarehouse',
-        foreignField: '_id',
-        as: 'toWarehouse',
-      },
-    },
-    {
-      $addFields: {
-        fromWarehouse: {
-          $first: '$fromWarehouse',
-        },
-        toWarehouse: {
-          $first: '$toWarehouse',
-        },
-      },
-    },
-    {
-      $project: {
-        _id: 0,
-        id: '$_id',
-        type: 1,
-        fromWarehouse: {
-          $cond: {
-            if: { $gt: ['$fromWarehouse', null] },
-            then: {
-              id: '$fromWarehouse._id',
-              names: '$fromWarehouse.names',
-            },
-            else: '$$REMOVE',
-          },
-        },
-        toWarehouse: {
-          $cond: {
-            if: { $gt: ['$toWarehouse', null] },
-            then: {
-              id: '$toWarehouse._id',
-              names: '$toWarehouse.names',
-            },
-            else: '$$REMOVE',
-          },
-        },
-        status: 1,
-        comment: 1,
-        createdAt: 1,
-        updatedAt: 1,
-      },
-    },
-    {
-      $facet: {
-        warehouseTransactions: [
-          { $skip: (current - 1) * pageSize },
-          { $limit: pageSize },
-        ],
-        totalCount: [
-          { $count: 'count' },
-        ],
-      },
-    },
-  ]
-
-  const warehouseTransactionsRaw = await WarehouseTransactionModel.aggregate(pipeline).exec()
-
-  const warehouseTransactions = warehouseTransactionsRaw[0].warehouseTransactions || []
-  const warehouseTransactionsCount = warehouseTransactionsRaw[0].totalCount[0]?.count || 0
-
-  return { status: 'success', code: 'WAREHOUSE_TRANSACTIONS_FETCHED', message: 'Warehouse transactions fetched', warehouseTransactions, warehouseTransactionsCount }
+  }
 }
 
-export async function getItems(payload: WarehouseTransactionTypes.getWarehouseTransactionsItemsParams): Promise<WarehouseTransactionTypes.getWarehouseTransactionsItemsResult> {
-  const { current = 1, pageSize = 10 } = payload.pagination || {}
+export async function getItems({ payload }: { payload: GetWarehouseTransactionsItemsPayload }): Promise<GetWarehouseTransactionsItemsResponse> {
+  const { items, total, page, pageSize } = await WarehouseTransactionRepo.listItems(payload)
 
-  const {
-    transactionId,
-  } = payload.filters || {}
+  const mappedItems = items.map(mapWarehouseTransactionItemRepoToDTO)
 
-  const filterRules = {
-    transactionId: { type: 'string' },
-  } as const
-
-  const query = buildQuery({
-    filters: { transactionId },
-    rules: filterRules,
-    removed: false,
-  })
-
-  const pipeline = [
-    {
-      $match: query,
-    },
-    {
-      $lookup: {
-        from: 'products',
-        let: { productId: '$productId' },
-        pipeline: [
-          { $match: { $expr: { $eq: ['$_id', '$$productId'] } } },
-          { $unwind: { path: '$productProperties', preserveNullAndEmptyArrays: true } },
-          {
-            $lookup: {
-              from: 'product-properties',
-              localField: 'productProperties._id',
-              foreignField: '_id',
-              as: 'productProperties.data',
-            },
-          },
-          {
-            $lookup: {
-              from: 'product-property-options',
-              localField: 'productProperties.value',
-              foreignField: '_id',
-              as: 'productProperties.optionData',
-            },
-          },
-          {
-            $lookup: {
-              from: 'product-property-options',
-              let: { valueArr: '$productProperties.value' },
-              pipeline: [
-                {
-                  $match: {
-                    $expr: {
-                      $in: [
-                        '$_id',
-                        {
-                          $cond: [
-                            { $isArray: ['$$valueArr'] },
-                            '$$valueArr',
-                            [{ $ifNull: ['$$valueArr', null] }],
-                          ],
-                        },
-                      ],
-                    },
-                  },
-                },
-              ],
-              as: 'productProperties.optionData',
-            },
-          },
-          {
-            $group: {
-              _id: '$_id',
-              doc: { $first: '$$ROOT' },
-              productProperties: { $push: '$productProperties' },
-            },
-          },
-          {
-            $addFields: {
-              'doc.productProperties': '$productProperties',
-            },
-          },
-          {
-            $replaceRoot: {
-              newRoot: '$doc',
-            },
-          },
-          {
-            $lookup: {
-              from: 'currencies',
-              localField: 'currency',
-              foreignField: '_id',
-              as: 'currency',
-            },
-          },
-          {
-            $lookup: {
-              from: 'currencies',
-              localField: 'purchaseCurrency',
-              foreignField: '_id',
-              as: 'purchaseCurrency',
-            },
-          },
-          {
-            $lookup: {
-              from: 'units',
-              localField: 'unit',
-              foreignField: '_id',
-              as: 'unit',
-            },
-          },
-          {
-            $lookup: {
-              from: 'categories',
-              localField: 'categories',
-              foreignField: '_id',
-              as: 'categories',
-            },
-          },
-          {
-            $lookup: {
-              from: 'quantities',
-              localField: 'quantity',
-              foreignField: '_id',
-              as: 'quantity',
-            },
-          },
-          {
-            $lookup: {
-              from: 'product-property-groups',
-              localField: 'productPropertiesGroup',
-              foreignField: '_id',
-              as: 'productPropertiesGroup',
-            },
-          },
-          {
-            $lookup: {
-              from: 'barcodes',
-              localField: 'barcodes',
-              foreignField: '_id',
-              as: 'barcodes',
-            },
-          },
-          {
-            $addFields: {
-              currency: { $arrayElemAt: ['$currency', 0] },
-              purchaseCurrency: { $arrayElemAt: ['$purchaseCurrency', 0] },
-              unit: { $arrayElemAt: ['$unit', 0] },
-              productPropertiesGroup: { $arrayElemAt: ['$productPropertiesGroup', 0] },
-              productProperties: {
-                $map: {
-                  input: '$productProperties',
-                  as: 'prop',
-                  in: {
-                    $mergeObjects: [
-                      '$$prop',
-                      {
-                        id: '$$prop._id',
-                        data: { $arrayElemAt: ['$$prop.data', 0] },
-                        optionData: {
-                          $map: {
-                            input: '$$prop.optionData',
-                            as: 'option',
-                            in: {
-                              $mergeObjects: [
-                                '$$option',
-                                {
-                                  id: '$$option._id',
-                                  names: '$$option.names',
-                                  color: '$$option.color',
-                                },
-                              ],
-                            },
-                          },
-                        },
-                      },
-                    ],
-                  },
-                },
-              },
-              categories: {
-                $map: {
-                  input: '$categories',
-                  as: 'prop',
-                  in: {
-                    $mergeObjects: [
-                      '$$prop',
-                      {
-                        id: '$$prop._id',
-                      },
-                    ],
-                  },
-                },
-              },
-              barcodes: {
-                $map: {
-                  input: '$barcodes',
-                  as: 'barcode',
-                  in: { $mergeObjects: ['$$barcode', { id: '$$barcode._id', code: '$$barcode.code' }] },
-                },
-              },
-            },
-          },
-          {
-            $project: {
-              _id: 0,
-              seq: 1,
-              names: 1,
-              price: 1,
-              currency: { id: '$currency._id', names: 1, symbols: 1 },
-              purchasePrice: 1,
-              purchaseCurrency: { id: '$purchaseCurrency._id', names: 1, symbols: 1 },
-              barcodes: { id: 1, code: 1 },
-              categories: { id: 1, names: 1 },
-              unit: { id: '$unit._id', names: 1, symbols: 1 },
-              quantity: { count: 1, warehouse: 1, status: 1 },
-              images: 1,
-              productProperties: { id: 1, value: 1, data: { names: 1, type: 1, isRequired: 1, showInTable: 1 }, optionData: { id: 1, names: 1, color: 1 } },
-              productPropertiesGroup: { id: '$productPropertiesGroup._id', names: 1 },
-              createdAt: 1,
-              updatedAt: 1,
-              id: '$_id',
-            },
-          },
-        ],
-        as: 'product',
+  return {
+    status: 'success',
+    code: 'WAREHOUSE_TRANSACTIONS_ITEMS_FETCHED',
+    message: 'Warehouse transactions items fetched',
+    data: {
+      items: mappedItems,
+      pagination: {
+        total,
+        page,
+        pageSize,
       },
     },
-    {
-      $addFields: {
-        product: {
-          $first: '$product',
-        },
-      },
-    },
-    {
-      $project: {
-        _id: 0,
-        id: '$_id',
-        product: 1,
-        quantity: 1,
-        transactionId: 1,
-        createdAt: 1,
-      },
-    },
-    {
-      $facet: {
-        warehouseTransactionsItems: [
-          { $skip: (current - 1) * pageSize },
-          { $limit: pageSize },
-        ],
-        totalCount: [
-          { $count: 'count' },
-        ],
-      },
-    },
-  ]
-
-  const warehouseTransactionsItemsRaw = await WarehouseTransactionItemModel.aggregate(pipeline).exec()
-
-  let warehouseTransactionsItems = warehouseTransactionsItemsRaw[0].warehouseTransactionsItems || []
-  const warehouseTransactionsItemsCount = warehouseTransactionsItemsRaw[0].totalCount[0]?.count || 0
-
-  warehouseTransactionsItems = warehouseTransactionsItems.map((item: any) => ({
-    ...item,
-    product: {
-      ...item.product,
-      images: item.product.images.map((image: any) => ({
-        id: image._id,
-        path: `${STORAGE_URLS.productImages}/${image.filename}`,
-        filename: image.filename,
-        name: image.name,
-        type: image.type,
-      })),
-    },
-  }))
-
-  return { status: 'success', code: 'WAREHOUSE_TRANSACTIONS_ITEMS_FETCHED', message: 'Warehouse transactions items fetched', warehouseTransactionsItems, warehouseTransactionsItemsCount }
+  }
 }
 
-export async function scanBarcodeToDraft(payload: WarehouseTransactionTypes.scanBarcodeToDraftParams): Promise<WarehouseTransactionTypes.scanBarcodeToDraftResult> {
+export async function getDetails({ payload }: { payload: GetWarehouseTransactionDetailsPayload }): Promise<GetWarehouseTransactionDetailsResponse> {
+  const { items: [warehouseTransaction] } = await WarehouseTransactionRepo.list(parseGetWarehouseTransactions(
+    { filters: payload, pagination: { full: true } },
+  ))
+
+  if (warehouseTransaction === undefined)
+    throw new HttpError(404, 'Warehouse transaction not found', 'WAREHOUSE_TRANSACTION_NOT_FOUND')
+
+  // const { items: warehouseTransactionItems } = await WarehouseTransactionRepo.listItems(parseGetWarehouseTransactionsItems(
+  //   { filters: { transactionId: warehouseTransaction.id }, pagination: { full: true } },
+  // ))
+
+  const { data: { items: warehouseTransactionItems } } = await getItems({
+    payload: parseGetWarehouseTransactionsItems({ filters: { transactionId: warehouseTransaction.id }, pagination: { full: true } }),
+  })
+
+  return {
+    status: 'success',
+    code: 'WAREHOUSE_TRANSACTION_DETAILS_FETCHED',
+    message: 'Warehouse transaction details fetched',
+    data: {
+      warehouseTransaction,
+      warehouseTransactionItems,
+    },
+  }
+}
+
+export async function scanBarcodeToDraft({ payload }: { payload: ScanBarcodeToDraftPayload }): Promise<ScanBarcodeToDraftResponse> {
   const { barcode, transactionId } = payload
 
-  const filterRules = {
-    code: { type: 'string' },
-  } as const
+  const { data: { items } } = await BarcodeService.get({ payload: parseGetBarcodes({ filters: { codes: [barcode] }, pagination: { full: true } }) })
 
-  const query = buildQuery({
-    filters: { code: barcode },
-    rules: filterRules,
-    removed: false,
-  })
-
-  const pipeline = [
-    {
-      $match: query,
-    },
-    {
-      $unwind: {
-        path: '$products',
-        preserveNullAndEmptyArrays: true,
-      },
-    },
-    {
-      $lookup: {
-        from: 'products',
-        let: { productId: '$products._id' },
-        pipeline: [
-          { $match: { $expr: { $eq: ['$_id', '$$productId'] } } },
-          { $unwind: { path: '$productProperties', preserveNullAndEmptyArrays: true } },
-          {
-            $lookup: {
-              from: 'product-properties',
-              localField: 'productProperties._id',
-              foreignField: '_id',
-              as: 'productProperties.data',
-            },
-          },
-          {
-            $lookup: {
-              from: 'product-property-options',
-              localField: 'productProperties.value',
-              foreignField: '_id',
-              as: 'productProperties.optionData',
-            },
-          },
-          {
-            $lookup: {
-              from: 'product-property-options',
-              let: { valueArr: '$productProperties.value' },
-              pipeline: [
-                {
-                  $match: {
-                    $expr: {
-                      $in: [
-                        '$_id',
-                        {
-                          $cond: [
-                            { $isArray: ['$$valueArr'] },
-                            '$$valueArr',
-                            [{ $ifNull: ['$$valueArr', null] }],
-                          ],
-                        },
-                      ],
-                    },
-                  },
-                },
-              ],
-              as: 'productProperties.optionData',
-            },
-          },
-          {
-            $group: {
-              _id: '$_id',
-              doc: { $first: '$$ROOT' },
-              productProperties: { $push: '$productProperties' },
-            },
-          },
-          {
-            $addFields: {
-              'doc.productProperties': '$productProperties',
-            },
-          },
-          {
-            $replaceRoot: {
-              newRoot: '$doc',
-            },
-          },
-          {
-            $lookup: {
-              from: 'currencies',
-              localField: 'currency',
-              foreignField: '_id',
-              as: 'currency',
-            },
-          },
-          {
-            $lookup: {
-              from: 'currencies',
-              localField: 'purchaseCurrency',
-              foreignField: '_id',
-              as: 'purchaseCurrency',
-            },
-          },
-          {
-            $lookup: {
-              from: 'units',
-              localField: 'unit',
-              foreignField: '_id',
-              as: 'unit',
-            },
-          },
-          {
-            $lookup: {
-              from: 'categories',
-              localField: 'categories',
-              foreignField: '_id',
-              as: 'categories',
-            },
-          },
-          {
-            $lookup: {
-              from: 'quantities',
-              localField: 'quantity',
-              foreignField: '_id',
-              as: 'quantity',
-            },
-          },
-          {
-            $lookup: {
-              from: 'product-property-groups',
-              localField: 'productPropertiesGroup',
-              foreignField: '_id',
-              as: 'productPropertiesGroup',
-            },
-          },
-          {
-            $lookup: {
-              from: 'barcodes',
-              localField: 'barcodes',
-              foreignField: '_id',
-              as: 'barcodes',
-            },
-          },
-          {
-            $addFields: {
-              currency: { $arrayElemAt: ['$currency', 0] },
-              purchaseCurrency: { $arrayElemAt: ['$purchaseCurrency', 0] },
-              unit: { $arrayElemAt: ['$unit', 0] },
-              productPropertiesGroup: { $arrayElemAt: ['$productPropertiesGroup', 0] },
-              productProperties: {
-                $map: {
-                  input: '$productProperties',
-                  as: 'prop',
-                  in: {
-                    $mergeObjects: [
-                      '$$prop',
-                      {
-                        id: '$$prop._id',
-                        data: { $arrayElemAt: ['$$prop.data', 0] },
-                        optionData: {
-                          $map: {
-                            input: '$$prop.optionData',
-                            as: 'option',
-                            in: {
-                              $mergeObjects: [
-                                '$$option',
-                                {
-                                  id: '$$option._id',
-                                  names: '$$option.names',
-                                  color: '$$option.color',
-                                },
-                              ],
-                            },
-                          },
-                        },
-                      },
-                    ],
-                  },
-                },
-              },
-              categories: {
-                $map: {
-                  input: '$categories',
-                  as: 'prop',
-                  in: {
-                    $mergeObjects: [
-                      '$$prop',
-                      {
-                        id: '$$prop._id',
-                      },
-                    ],
-                  },
-                },
-              },
-              barcodes: {
-                $map: {
-                  input: '$barcodes',
-                  as: 'barcode',
-                  in: { $mergeObjects: ['$$barcode', { id: '$$barcode._id', code: '$$barcode.code' }] },
-                },
-              },
-            },
-          },
-          {
-            $project: {
-              _id: 0,
-              seq: 1,
-              names: 1,
-              price: 1,
-              currency: { id: '$currency._id', names: 1, symbols: 1 },
-              purchasePrice: 1,
-              purchaseCurrency: { id: '$purchaseCurrency._id', names: 1, symbols: 1 },
-              barcodes: { id: 1, code: 1 },
-              categories: { id: 1, names: 1 },
-              unit: { id: '$unit._id', names: 1, symbols: 1 },
-              quantity: { count: 1, warehouse: 1, status: 1 },
-              images: 1,
-              productProperties: { id: 1, value: 1, data: { names: 1, type: 1, isRequired: 1, showInTable: 1 }, optionData: { id: 1, names: 1, color: 1 } },
-              productPropertiesGroup: { id: '$productPropertiesGroup._id', names: 1 },
-              createdAt: 1,
-              updatedAt: 1,
-              id: '$_id',
-            },
-          },
-        ],
-        as: 'products.product',
-      },
-    },
-    {
-      $group: {
-        _id: '$_id',
-        doc: { $first: '$$ROOT' },
-        products: {
-          $push: {
-            quantity: '$products.quantity',
-            product: { $first: '$products.product' }, // т.к. product — это массив из $lookup
-          },
-        },
-      },
-    },
-    {
-      $addFields: {
-        'doc.products': '$products',
-      },
-    },
-    {
-      $replaceRoot: {
-        newRoot: '$doc',
-      },
-    },
-    {
-      $project: {
-        _id: 0,
-        id: '$_id',
-        code: 1,
-        products: 1,
-      },
-    },
-
-  ]
-
-  const barcodeRaw = await BarcodeModel.aggregate(pipeline).exec()
-  let warehouseItems = barcodeRaw[0].products || []
-
-  warehouseItems = warehouseItems.map((item: any) => ({
-    ...item,
-    product: {
-      ...item.product,
-      images: item.product.images.map((image: any) => ({
-        id: image._id,
-        path: `${STORAGE_URLS.productImages}/${image.filename}`,
-        filename: image.filename,
-        name: image.name,
-        type: image.type,
-      })),
-    },
-  }))
-
-  return { status: 'success', code: 'WAREHOUSE_ITEM_FETCHED', message: 'Warehouse item fetched', warehouseItems, transactionId }
+  return {
+    status: 'success',
+    code: 'WAREHOUSE_ITEM_FETCHED',
+    message: 'Warehouse item fetched',
+    item: items[0],
+    transactionId,
+  }
 }
 
-export async function create(payload: WarehouseTransactionTypes.createWarehouseTransactionParams, user: RequestUser) {
-  const { type, fromWarehouse, toWarehouse, requiresReceiving, comment, products } = payload
-  const createdBy = user.id
+const WAREHOUSE_TRANSACTION_TYPE_PERMISSION = {
+  in: 'warehouseTransaction.in',
+  out: 'warehouseTransaction.out',
+  transfer: 'warehouseTransaction.transfer',
+} as const
 
-  const warehouseTransaction = await WarehouseTransactionModel.create({
+export async function create({ payload, user }: { payload: CreateWarehouseTransactionPayload, user: AuthUser }): Promise<CreateWarehouseTransactionResponse> {
+  const typePermission = WAREHOUSE_TRANSACTION_TYPE_PERMISSION[payload.type]
+  const allowed = user.permissions.includes('other.admin')
+    || user.permissions.includes('warehouseTransaction.create')
+    || user.permissions.includes(typePermission)
+
+  if (!allowed)
+    throw new HttpError(401, 'Access denied', 'PERMISSION_DENIED')
+
+  switch (payload.type) {
+    case 'in':
+      return inWarehauseTransaction({ payload, user })
+    case 'out':
+      return outWarehauseTransaction({ payload, user })
+    case 'transfer':
+      return transferWarehauseTransaction({ payload, user })
+    default:
+      throw new HttpError(400, 'Money transaction type not supported', 'MONEY_TRANSACTION_TYPE_NOT_SUPPORTED')
+  }
+}
+
+export async function edit({ payload, user }: { payload: EditWarehouseTransactionPayload, user?: AuthUser }): Promise<EditWarehouseTransactionResponse> {
+  const before = await WarehouseTransactionRepo.findById(payload.id)
+  const warehouseTransaction = await WarehouseTransactionRepo.updateById(payload.id, payload)
+
+  if (warehouseTransaction === null)
+    throw new HttpError(400, 'Warehouse transaction not edited', 'WAREHOUSE_TRANSACTION_NOT_EDITED')
+
+  await AuditLogsService.record({
+    resourceType: 'warehouse-transaction',
+    resourceId: payload.id,
+    action: 'edit',
+    before,
+    after: warehouseTransaction,
+    createdBy: user?.id,
+  })
+
+  return {
+    status: 'success',
+    code: 'WAREHOUSE_TRANSACTION_EDITED',
+    message: 'Warehouse transaction edited',
+  }
+}
+
+export async function remove({ payload, user }: { payload: RemoveWarehouseTransactionsPayload, user: AuthUser }): Promise<RemoveWarehouseTransactionsResponse> {
+  for (const id of payload.ids) {
+    const warehouseTransaction = await WarehouseTransactionRepo.findById(id)
+
+    if (warehouseTransaction === null)
+      throw new HttpError(404, 'Warehouse transaction not found', 'WAREHOUSE_TRANSACTION_NOT_FOUND')
+
+    if (warehouseTransaction.sourceModel === 'procurement' && typeof warehouseTransaction.sourceId === 'string') {
+      const inboundItems = await WarehouseTransactionRepo.listItemsByTransactionId(id)
+      await ProcurementService.reverseInboundReceipt({
+        procurementId: warehouseTransaction.sourceId,
+        products: inboundItems.map(item => ({
+          productId: String(item.productId),
+          receivedQuantity: Number(item.receivedQuantity) || 0,
+        })),
+      })
+    }
+
+    await StockLedger.cancel({
+      documentType: 'warehouse-transaction',
+      documentId: id,
+      userId: user.id,
+    })
+
+    await WarehouseTransactionRepo.removeById(id, user.id)
+
+    await AuditLogsService.record({
+      resourceType: 'warehouse-transaction',
+      resourceId: id,
+      action: 'remove',
+      before: warehouseTransaction,
+      after: null,
+      createdBy: user.id,
+    })
+  }
+
+  return {
+    status: 'success',
+    code: 'WAREHOUSE_TRANSACTION_REMOVED',
+    message: 'Warehouse transaction removed',
+  }
+}
+
+type PayloadByType<T extends CreateWarehouseTransactionPayload['type']>
+  = Extract<CreateWarehouseTransactionPayload, { type: T }>
+
+async function inWarehauseTransaction({ payload, user }: { payload: PayloadByType<'in'>, user: AuthUser }): Promise<CreateWarehouseTransactionResponse> {
+  const { type, toWarehouseId, comment, products } = payload
+
+  const access = await UserAccessRepo.getScopesByUserId(user.id)
+  const isAdmin = user.permissions.includes('other.admin')
+  assertEntityInAccess(access, 'warehouses', toWarehouseId, { isAdmin })
+
+  const warehouseTransaction = await WarehouseTransactionRepo.createOne({
     type,
-    fromWarehouse,
-    toWarehouse,
+    toWarehouseId,
+    comment,
+    createdBy: user.id,
+    status: 'confirmed',
+    requiresReceiving: false,
+  })
+
+  const mappedProducts = products.map(product => ({
+    transactionId: warehouseTransaction._id,
+    productId: product.id,
+    quantity: product.quantity,
+  }))
+
+  await WarehouseTransactionRepo.createItems(mappedProducts)
+
+  for (const product of products) {
+    const productDoc = await ProductsRepository.findById(product.id)
+    const lineCost = product.minorPurchasePrice !== undefined && typeof product.purchaseCurrencyId === 'string'
+      ? {
+          minorUnitCost: product.minorPurchasePrice,
+          currencyId: product.purchaseCurrencyId,
+        }
+      : productDoc
+        ? {
+            minorUnitCost: productDoc.minorPurchasePrice,
+            currencyId: productDoc.purchaseCurrencyId,
+          }
+        : undefined
+
+    await StockLedger.post({
+      payload: {
+        fromKind: 'adjustment',
+        toKind: 'warehouse',
+        toWarehouseId,
+        productId: product.id,
+        quantity: product.quantity,
+        documentType: 'warehouse-transaction',
+        documentId: warehouseTransaction._id,
+        userId: user.id,
+        inboundCost: lineCost,
+      },
+    })
+  }
+
+  await AuditLogsService.record({
+    resourceType: 'warehouse-transaction',
+    resourceId: warehouseTransaction._id.toString(),
+    action: 'create',
+    before: null,
+    after: warehouseTransaction,
+    createdBy: user.id,
+  })
+
+  return {
+    status: 'success',
+    code: 'WAREHOUSE_TRANSACTION_CREATED',
+    message: 'Warehouse transaction created',
+  }
+}
+
+async function outWarehauseTransaction({ payload, user }: { payload: PayloadByType<'out'>, user: AuthUser }): Promise<CreateWarehouseTransactionResponse> {
+  const { type, fromWarehouseId, comment, products } = payload
+
+  const access = await UserAccessRepo.getScopesByUserId(user.id)
+  const isAdmin = user.permissions.includes('other.admin')
+  assertEntityCapability(access, 'warehouses', fromWarehouseId, 'transfer', { isAdmin })
+
+  const warehouseTransaction = await WarehouseTransactionRepo.createOne({
+    type,
+    fromWarehouseId,
+    comment,
+    createdBy: user.id,
+    status: 'confirmed',
+    requiresReceiving: false,
+  })
+
+  const mappedProducts = products.map(product => ({
+    transactionId: warehouseTransaction._id,
+    productId: product.id,
+    quantity: product.quantity,
+  }))
+
+  await WarehouseTransactionRepo.createItems(mappedProducts)
+
+  for (const product of mappedProducts) {
+    await StockLedger.post({
+      payload: {
+        fromKind: 'warehouse',
+        fromWarehouseId,
+        toKind: 'adjustment',
+        productId: product.productId,
+        quantity: product.quantity,
+        documentType: 'warehouse-transaction',
+        documentId: warehouseTransaction._id,
+        userId: user.id,
+      },
+    })
+  }
+
+  await AuditLogsService.record({
+    resourceType: 'warehouse-transaction',
+    resourceId: warehouseTransaction._id.toString(),
+    action: 'create',
+    before: null,
+    after: warehouseTransaction,
+    createdBy: user.id,
+  })
+
+  return {
+    status: 'success',
+    code: 'WAREHOUSE_TRANSACTION_CREATED',
+    message: 'Warehouse transaction created',
+  }
+}
+
+async function transferWarehauseTransaction({ payload, user }: { payload: PayloadByType<'transfer'>, user: AuthUser }): Promise<CreateWarehouseTransactionResponse> {
+  const { type, fromWarehouseId, toWarehouseId, requiresReceiving, comment, products } = payload
+
+  const access = await UserAccessRepo.getScopesByUserId(user.id)
+  const isAdmin = user.permissions.includes('other.admin')
+  assertEntityCapability(access, 'warehouses', fromWarehouseId, 'transfer', { isAdmin })
+  assertEntityCapability(access, 'warehouses', toWarehouseId, 'transferTo', { isAdmin })
+
+  const warehouseTransaction = await WarehouseTransactionRepo.createOne({
+    type,
+    fromWarehouseId,
+    toWarehouseId,
     requiresReceiving,
     comment,
-    createdBy,
+    createdBy: user.id,
     status: requiresReceiving ? 'awaiting' : 'confirmed',
   })
 
@@ -698,150 +364,90 @@ export async function create(payload: WarehouseTransactionTypes.createWarehouseT
     quantity: product.quantity,
   }))
 
-  if (fromWarehouse) {
-    mappedProducts.forEach((product) => {
-      QuantityService.count({
-        product: product.productId,
-        warehouse: fromWarehouse,
-        count: -product.quantity,
+  for (const product of mappedProducts) {
+    if (requiresReceiving) {
+      await StockLedger.post({
+        payload: {
+          fromKind: 'warehouse',
+          fromWarehouseId,
+          toKind: 'transit',
+          productId: product.productId,
+          quantity: product.quantity,
+          documentType: 'warehouse-transaction',
+          documentId: warehouseTransaction._id,
+          userId: user.id,
+        },
       })
-    })
+    }
+    else {
+      await StockLedger.post({
+        payload: {
+          fromKind: 'warehouse',
+          fromWarehouseId,
+          toKind: 'warehouse',
+          toWarehouseId,
+          productId: product.productId,
+          quantity: product.quantity,
+          documentType: 'warehouse-transaction',
+          documentId: warehouseTransaction._id,
+          userId: user.id,
+        },
+      })
+    }
   }
 
-  if (toWarehouse && !requiresReceiving) {
-    mappedProducts.forEach((product) => {
-      QuantityService.count({
-        product: product.productId,
-        warehouse: toWarehouse,
-        count: product.quantity,
-      })
-    })
+  await WarehouseTransactionRepo.createItems(mappedProducts)
+
+  await AuditLogsService.record({
+    resourceType: 'warehouse-transaction',
+    resourceId: warehouseTransaction._id.toString(),
+    action: 'create',
+    before: null,
+    after: warehouseTransaction,
+    createdBy: user.id,
+  })
+
+  return {
+    status: 'success',
+    code: 'WAREHOUSE_TRANSACTION_CREATED',
+    message: 'Warehouse transaction created',
   }
-
-  await WarehouseTransactionItemModel.create(mappedProducts)
-
-  return { status: 'success', code: 'WAREHOUSE_TRANSACTION_CREATED', message: 'Warehouse transaction created', warehouseTransaction }
 }
 
-export async function edit(payload: WarehouseTransactionTypes.editWarehouseTransactionParams) {
-  const { id, type, fromWarehouse = null, toWarehouse = null, requiresReceiving = false, comment, products } = payload
-
-  const oldTransaction = await WarehouseTransactionModel.findById(id)
-
-  const oldProducts = await WarehouseTransactionItemModel.find({ transactionId: id })
-
-  const warehouseTransaction = await WarehouseTransactionModel.findByIdAndUpdate(id, {
-    type,
-    fromWarehouse,
-    toWarehouse,
-    requiresReceiving,
-    comment,
-    status: requiresReceiving ? 'awaiting' : 'confirmed',
-  }, { new: true })
-
-  for (const product of oldProducts) {
-    if (oldTransaction?.fromWarehouse) {
-      await QuantityService.count({
-        product: product.productId,
-        warehouse: oldTransaction.fromWarehouse,
-        count: product.quantity,
-      })
-    }
-    if (oldTransaction?.toWarehouse && !oldTransaction.requiresReceiving) {
-      await QuantityService.count({
-        product: product.productId,
-        warehouse: oldTransaction.toWarehouse,
-        count: -product.quantity,
-      })
-    }
-  }
-
-  for (const product of products) {
-    if (fromWarehouse) {
-      await QuantityService.count({
-        product: product.id,
-        warehouse: fromWarehouse,
-        count: -product.quantity,
-      })
-    }
-    if (toWarehouse && !requiresReceiving) {
-      await QuantityService.count({
-        product: product.id,
-        warehouse: toWarehouse,
-        count: product.quantity,
-      })
-    }
-  }
-
-  return { status: 'success', code: 'WAREHOUSE_TRANSACTION_EDITED', message: 'Warehouse transaction edited', warehouseTransaction }
-}
-
-export async function remove(payload: WarehouseTransactionTypes.removeWarehouseTransactionsParams, user: RequestUser) {
-  const { ids } = payload
-  const removedBy = user.id
-
-  await WarehouseTransactionModel.updateMany(
-    { _id: { $in: ids } },
-    { status: 'cancelled', removedBy, removedAt: new Date() },
-  )
-
-  for (const id of ids) {
-    const transaction = await WarehouseTransactionModel.findById(id)
-    if (!transaction)
-      continue
-
-    const products = await WarehouseTransactionItemModel.find({ transactionId: id })
-
-    for (const product of products) {
-      switch (transaction.type) {
-        case 'in':
-          await QuantityService.count({
-            product: product.productId,
-            warehouse: transaction.toWarehouse,
-            count: -product.quantity,
-          })
-          break
-
-        case 'out':
-          await QuantityService.count({
-            product: product.productId,
-            warehouse: transaction.fromWarehouse,
-            count: product.quantity,
-          })
-          break
-
-        case 'transfer':
-          await QuantityService.count({
-            product: product.productId,
-            warehouse: transaction.fromWarehouse,
-            count: product.quantity,
-          })
-
-          if (transaction.accepted) {
-            await QuantityService.count({
-              product: product.productId,
-              warehouse: transaction.toWarehouse,
-              count: -product.quantity,
-            })
-          }
-          break
-      }
-    }
-  }
-
-  return { status: 'success', code: 'WAREHOUSE_TRANSACTION_REMOVED', message: 'Warehouse transaction removed' }
-}
-
-export async function receive(payload: WarehouseTransactionTypes.receiveWarehouseTransactionParams, user: RequestUser) {
+export async function receive({ payload, user }: { payload: ReceiveWarehouseTransactionPayload, user: AuthUser }): Promise<ReceiveWarehouseTransactionResponse> {
   const { id, products } = payload
   const acceptedBy = user.id
 
-  const warehouseTransaction = await WarehouseTransactionModel.findByIdAndUpdate(id, {
+  const existing = await WarehouseTransactionRepo.findById(id)
+  if (existing === null)
+    throw new HttpError(404, 'Warehouse transaction not found', 'WAREHOUSE_TRANSACTION_NOT_FOUND')
+
+  if (existing.status !== 'awaiting')
+    throw new HttpError(400, 'Warehouse transaction is not awaiting receipt', 'WAREHOUSE_TRANSACTION_NOT_AWAITING')
+
+  const access = await UserAccessRepo.getScopesByUserId(user.id)
+  const isAdmin = user.permissions.includes('other.admin')
+
+  if (existing.type === 'in' && existing.sourceModel === 'procurement' && typeof existing.sourceId === 'string') {
+    const inboundWarehouseId = payload.toWarehouseId ?? existing.toWarehouseId
+    if (typeof inboundWarehouseId !== 'string')
+      throw new HttpError(400, 'Inbound warehouse is required', 'WAREHOUSE_TRANSACTION_WAREHOUSE_REQUIRED')
+
+    assertEntityCapability(access, 'warehouses', inboundWarehouseId, 'receive', { isAdmin })
+    return receiveProcurementInbound({ existing, products, toWarehouseId: inboundWarehouseId, userId: acceptedBy })
+  }
+
+  assertEntityCapability(access, 'warehouses', existing.toWarehouseId, 'receive', { isAdmin })
+
+  const warehouseTransaction = await WarehouseTransactionRepo.updateById(id, {
     status: 'received',
     acceptedBy,
     acceptedAt: new Date(),
     accepted: true,
-  }, { new: true })
+  })
+
+  if (warehouseTransaction === null)
+    throw new HttpError(404, 'Warehouse transaction not found', 'WAREHOUSE_TRANSACTION_NOT_FOUND')
 
   const mappedProducts = products.map(product => ({
     transactionId: id,
@@ -850,26 +456,119 @@ export async function receive(payload: WarehouseTransactionTypes.receiveWarehous
     receivedQuantity: product.receivedQuantity,
   }))
 
-  if (warehouseTransaction?.toWarehouse) {
-    mappedProducts.forEach((product) => {
-      QuantityService.count({
-        product: product.productId,
-        warehouse: warehouseTransaction.toWarehouse,
-        count: product.receivedQuantity,
+  if (warehouseTransaction.toWarehouseId !== undefined) {
+    for (const product of mappedProducts) {
+      if (product.receivedQuantity <= 0)
+        continue
+
+      await StockLedger.post({
+        payload: {
+          fromKind: 'transit',
+          toKind: 'warehouse',
+          toWarehouseId: warehouseTransaction.toWarehouseId,
+          productId: product.productId,
+          quantity: product.receivedQuantity,
+          documentType: 'warehouse-transaction',
+          documentId: id,
+          userId: user.id,
+        },
       })
-    })
+    }
   }
 
   for (const product of mappedProducts) {
-    await WarehouseTransactionItemModel.updateOne({
-      transactionId: id,
-      productId: product.productId,
-    }, {
-      $set: {
+    await WarehouseTransactionRepo.updateItem({
+      payload: {
         receivedQuantity: product.receivedQuantity,
+      },
+      query: {
+        transactionId: id,
+        productId: product.productId,
       },
     })
   }
 
-  return { status: 'success', code: 'WAREHOUSE_TRANSACTION_RECEIVED', message: 'Warehouse transaction received', warehouseTransaction }
+  return {
+    status: 'success',
+    code: 'WAREHOUSE_TRANSACTION_RECEIVED',
+    message: 'Warehouse transaction received',
+  }
+}
+
+async function receiveProcurementInbound({
+  existing,
+  products,
+  toWarehouseId,
+  userId,
+}: {
+  existing: NonNullable<Awaited<ReturnType<typeof WarehouseTransactionRepo.findById>>>
+  products: ReceiveWarehouseTransactionPayload['products']
+  toWarehouseId: string
+  userId: string
+}): Promise<ReceiveWarehouseTransactionResponse> {
+  const id = String(existing._id)
+
+  const wtItems = await WarehouseTransactionRepo.listItemsByTransactionId(id)
+  const alreadyPosted = wtItems.some(item => (Number(item.receivedQuantity) || 0) > 0)
+  if (alreadyPosted && typeof existing.toWarehouseId === 'string' && existing.toWarehouseId !== toWarehouseId)
+    throw new HttpError(400, 'Warehouse cannot be changed after receipt', 'WAREHOUSE_TRANSACTION_WAREHOUSE_LOCKED')
+
+  if (existing.toWarehouseId !== toWarehouseId) {
+    await WarehouseTransactionRepo.updateById(id, { toWarehouseId })
+    if (typeof existing.sourceId === 'string')
+      await ProcurementRepo.updateById(existing.sourceId, { warehouseId: toWarehouseId })
+  }
+
+  const wtByProduct = new Map(wtItems.map(item => [String(item.productId), item]))
+  const received: Array<{ productId: string, receivedQuantity: number }> = []
+
+  for (const product of products) {
+    if (product.receivedQuantity <= 0)
+      continue
+
+    const wtItem = wtByProduct.get(product.id)
+    if (!wtItem)
+      throw new HttpError(400, 'Warehouse transaction item not found', 'WAREHOUSE_TRANSACTION_ITEM_NOT_FOUND')
+
+    const alreadyReceived = Number(wtItem.receivedQuantity) || 0
+
+    await StockLedger.receiveFromSupplier({
+      payload: {
+        toWarehouseId,
+        productId: product.id,
+        quantity: product.receivedQuantity,
+        documentType: 'warehouse-transaction',
+        documentId: id,
+        documentItemId: String(wtItem._id),
+        userId,
+        inboundCost: {
+          minorUnitCost: Number(wtItem.minorPurchasePrice) || 0,
+          currencyId: String(wtItem.purchaseCurrencyId),
+        },
+      },
+    })
+
+    await WarehouseTransactionRepo.updateItem({
+      payload: { receivedQuantity: alreadyReceived + product.receivedQuantity },
+      query: { transactionId: id, productId: product.id },
+    })
+
+    received.push({ productId: product.id, receivedQuantity: product.receivedQuantity })
+  }
+
+  if (typeof existing.sourceId === 'string')
+    await ProcurementService.applyInboundReceipt({ procurementId: existing.sourceId, products: received })
+
+  await WarehouseTransactionRepo.updateById(id, {
+    status: 'received',
+    acceptedBy: userId,
+    acceptedAt: new Date(),
+    accepted: true,
+  })
+
+  return {
+    status: 'success',
+    code: 'WAREHOUSE_TRANSACTION_RECEIVED',
+    message: 'Warehouse transaction received',
+  }
 }

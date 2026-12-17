@@ -3,7 +3,6 @@ import { Barcode, QrCode } from 'lucide-react'
 import { useMemo } from 'react'
 
 import { useForm } from 'react-hook-form'
-import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 
 import {
@@ -14,32 +13,25 @@ import {
   FormItem,
   FormMessage,
   Input,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
 } from '@/components/ui'
 import { useAuthContext } from '@/contexts'
+import { useLocale } from '@/utils/hooks'
 import { cn } from '@/utils/lib'
 
 export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRef<'div'>) {
-  const authContenxt = useAuthContext()
-  const { t } = useTranslation()
+  const { login, isLoggingIn } = useAuthContext()
+  const { t } = useLocale()
 
   const formSchema = useMemo(() =>
     z.object({
       login: z.string({ required_error: t('form.errors.required') })
-        .min(5, { message: t('form.errors.min_length', { count: 5 }) })
+        .min(1, { message: t('form.errors.required') })
         .max(20, { message: t('form.errors.max_length', { count: 20 }) })
         .trim(),
       password: z.string({ required_error: t('form.errors.required') })
-        .min(5, { message: t('form.errors.min_length', { count: 5 }) })
+        .min(4, { message: t('form.errors.min_length', { count: 4 }) })
         .max(20, { message: t('form.errors.max_length', { count: 20 }) })
         .trim(),
-      type: z.string({ required_error: t('form.errors.required') })
-        .min(5, { message: t('form.errors.min_length', { count: 5 }) })
-        .max(20, { message: t('form.errors.max_length', { count: 20 }) }),
     }), [t])
 
   const form = useForm({
@@ -47,12 +39,11 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
     defaultValues: {
       login: '',
       password: '',
-      type: 'guest',
     },
   })
 
   function onSubmit(values: z.infer<typeof formSchema>) {
-    authContenxt.login(values)
+    login(values)
   }
   return (
     <div className={cn('flex flex-col justify-center mx-auto gap-4 max-w-[360px] w-full px-4', className)} {...props}>
@@ -61,7 +52,10 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
         <p className="text-balance text-sm text-muted-foreground text-center">{t('page.login.form.description')}</p>
       </div>
       <Form {...form}>
-        <form className="w-full space-y-1" onSubmit={form.handleSubmit(onSubmit)}>
+        <form
+          className="w-full space-y-1"
+          onSubmit={(e) => { void form.handleSubmit(onSubmit)(e) }}
+        >
           <FormField
             control={form.control}
             name="login"
@@ -71,6 +65,7 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
                   <Input
                     placeholder={t('page.login.form.label.login')}
                     className="w-full"
+                    disabled={isLoggingIn}
                     {...field}
                     ref={null}
                   />
@@ -89,6 +84,7 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
                     type="password"
                     placeholder={t('page.login.form.label.password')}
                     className="w-full"
+                    disabled={isLoggingIn}
                     {...field}
                     ref={null}
                   />
@@ -97,31 +93,7 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
               </FormItem>
             )}
           />
-          <FormField
-            control={form.control}
-            name="type"
-            render={({ field }) => (
-              <FormItem>
-                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                  <FormControl className="w-full">
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    <SelectItem value="guest">
-                      {t('page.login.select.value.typeGuest')}
-                    </SelectItem>
-                    <SelectItem value="worker">
-                      {t('page.login.select.value.typeWork')}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <Button type="submit" className="w-full">
+          <Button type="submit" className="w-full" disabled={isLoggingIn} loading={isLoggingIn}>
             {t('page.login.button.submit')}
           </Button>
         </form>

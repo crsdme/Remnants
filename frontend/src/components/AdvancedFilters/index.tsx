@@ -2,14 +2,30 @@ import type { ColumnDef } from '@tanstack/react-table'
 import type { DateRange } from 'react-day-picker'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Check, Filter, Plus, X, XCircle } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 
 import { DateRangePicker, MultiSelect } from '@/components'
-import { Badge, Button, Form, FormField, FormItem, FormMessage, Input, Popover, PopoverContent, PopoverTrigger, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui'
-import { AsyncSelect } from '../AsyncSelect'
+import {
+  Badge,
+  Button,
+  Form,
+  FormField,
+  FormItem,
+  FormMessage,
+  Input,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui'
+import { AsyncSelectNew } from '../AsyncSelectNew'
 
 interface FilterItem {
   id: string
@@ -19,6 +35,7 @@ interface FilterItem {
 
 interface AdvancedFiltersProps {
   columns: ColumnDef<any>[]
+  values?: Record<string, unknown>
   onSubmit: (filters: FilterItem[]) => void
   onCancel: () => void
   className?: string
@@ -31,6 +48,7 @@ interface ColumnMeta {
   filterType: 'text' | 'number' | 'boolean' | 'date' | 'asyncValue' | 'select'
   loadOptions?: (query?: { query?: string, selectedValue?: string[] }) => Promise<{ value: string, label: string }[]>
   options?: { value: string, label: string }[]
+  multiFilterable?: boolean
 }
 
 const filterItemSchema = z.object({
@@ -46,16 +64,70 @@ const formSchema = z.object({
 type FormValues = z.infer<typeof formSchema>
 type FormItemType = z.infer<typeof filterItemSchema>
 
-export function AdvancedFilters({ columns, onSubmit, onCancel, className, align = 'start' }: AdvancedFiltersProps) {
+function isEmptyFilterValue(value: unknown): boolean {
+  if (value == null || value === '')
+    return true
+  if (Array.isArray(value))
+    return value.length === 0
+  if (typeof value === 'object' && value !== null && ('from' in value || 'to' in value)) {
+    const range = value as DateRange
+    return range.from == null || range.to == null
+  }
+  return false
+}
+
+function filtersToItems(
+  filters: Record<string, unknown> | undefined,
+  columns: ColumnDef<any>[],
+): FormItemType[] {
+  if (!filters)
+    return []
+
+  const filterableIds = new Set(
+    columns
+      .filter(column => (column.meta as ColumnMeta)?.filterable)
+      .map(column => column.id)
+      .filter((id): id is string => Boolean(id)),
+  )
+
+  return Object.entries(filters)
+    .filter(([column, value]) => filterableIds.has(column) && !isEmptyFilterValue(value))
+    .map(([column, value]) => ({
+      id: column,
+      column,
+      value: value as FormItemType['value'],
+    }))
+}
+
+function serializeFilterItems(items: FormItemType[]): string {
+  return JSON.stringify(items.map(({ column, value }) => {
+    if (value && typeof value === 'object' && !Array.isArray(value) && 'from' in value) {
+      const range = value as DateRange
+      return [column, range.from?.toISOString() ?? null, range.to?.toISOString() ?? null]
+    }
+    return [column, value]
+  }))
+}
+
+export function AdvancedFilters({ columns, values, onSubmit, onCancel, className, align = 'start' }: AdvancedFiltersProps) {
   const { t } = useTranslation()
   const [isOpen, setIsOpen] = useState(false)
+
+  const valuesKey = useMemo(
+    () => serializeFilterItems(filtersToItems(values, columns)),
+    [values, columns],
+  )
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      items: [],
+      items: filtersToItems(values, columns),
     },
   })
+
+  useEffect(() => {
+    form.reset({ items: filtersToItems(values, columns) })
+  }, [valuesKey])
 
   const filterableColumns = columns
     .filter(column => (column.meta as ColumnMeta)?.filterable)
@@ -69,13 +141,14 @@ export function AdvancedFilters({ columns, onSubmit, onCancel, className, align 
         type: (column.meta as ColumnMeta)?.filterType,
         loadOptions: (column.meta as ColumnMeta)?.loadOptions,
         options: (column.meta as ColumnMeta)?.options,
+        multiFilterable: (column.meta as ColumnMeta)?.multiFilterable || false,
         disabled: isDisabled,
       }
     })
 
   const addItem = () => {
     const currentItems = form.getValues('items')
-    const newItem: FilterItem = {
+    const newItem: FormItemType = {
       id: Math.random().toString(36).substr(2, 9),
       column: '',
       value: '',
@@ -91,14 +164,10 @@ export function AdvancedFilters({ columns, onSubmit, onCancel, className, align 
     )
   }
 
-  const handleSubmit = (values) => {
-    const validItems = values.items.filter(
-      item =>
-        item.id !== undefined && item.column !== '' && item.value !== '',
+  const handleSubmit = (values: FormValues) => {
+    onSubmit(
+      values.items.filter(item => item.column !== '' && !isEmptyFilterValue(item.value)),
     )
-    if (validItems.length === 0)
-      return
-    onSubmit(validItems)
     setIsOpen(false)
   }
 
@@ -156,8 +225,13 @@ export function AdvancedFilters({ columns, onSubmit, onCancel, className, align 
           <DateRangePicker
             value={item.value as DateRange}
             onSelect={(selectedValues) => {
+              if (selectedValues?.from == null || selectedValues?.to == null)
+                return
               const currentItems = form.getValues('items')
-              currentItems[index].value = selectedValues
+              currentItems[index].value = {
+                from: selectedValues.from,
+                to: selectedValues.to,
+              }
               form.setValue('items', currentItems)
             }}
             className="w-full"
@@ -165,19 +239,21 @@ export function AdvancedFilters({ columns, onSubmit, onCancel, className, align 
         )
       case 'asyncValue':
         return (
-          <AsyncSelect
-            fetcher={column.loadOptions}
-            getOptionValue={option => option.value}
-            getDisplayValue={option => option.label}
-            renderOption={option => option.label}
+          <AsyncSelectNew
+            loadOptions={column.loadOptions ?? (async () => Promise.resolve([]))}
+            renderOption={e => e.label}
+            getDisplayValue={e => e.label}
+            getOptionValue={e => e.value}
             value={item.value as string[]}
             onChange={(value) => {
               const currentItems = form.getValues('items')
               currentItems[index].value = value
               form.setValue('items', currentItems)
             }}
+            clearable
             placeholder={t('component.batchEdit.selectValue')}
-            width="100%"
+            searchable
+            multi={column.multiFilterable}
           />
         )
       case 'select':
@@ -202,14 +278,8 @@ export function AdvancedFilters({ columns, onSubmit, onCancel, className, align 
       open={isOpen}
       onOpenChange={(open) => {
         setIsOpen(open)
-
-        if (!open) {
+        if (!open)
           handleSubmit(form.getValues())
-        }
-
-        if (form.getValues('items').length === 0) {
-          onCancel()
-        }
       }}
     >
       <PopoverTrigger asChild>
@@ -225,7 +295,10 @@ export function AdvancedFilters({ columns, onSubmit, onCancel, className, align 
       </PopoverTrigger>
       <PopoverContent className="w-[520px]" align={align}>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
+          <form
+            onSubmit={(e) => { void form.handleSubmit(handleSubmit)(e) }}
+            className="space-y-4"
+          >
             <div className="space-y-2">
               <h4 className="font-medium leading-none">{t('component.advancedFilters.title')}</h4>
               <p className="text-sm text-muted-foreground">
@@ -260,7 +333,7 @@ export function AdvancedFilters({ columns, onSubmit, onCancel, className, align 
                             {filterableColumns.map(column => (
                               <SelectItem
                                 key={column.id}
-                                value={column.id}
+                                value={column.id ?? ''}
                                 disabled={column.disabled}
                               >
                                 {column.label}

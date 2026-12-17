@@ -1,82 +1,42 @@
-import type { SUPPORTED_LANGUAGES_TYPE } from '../config/constants'
-import type { Code, DateRange, IdType, LanguageString, Message, Pagination, Sorter, Status } from './common.type'
+import type { z } from 'zod'
+import type { deliveryServiceDBSchema } from '../schemas'
+import {
+  createDeliveryServiceSchema,
+  editDeliveryServiceSchema,
+  getDeliveryServicesSchema,
+  removeDeliveryServicesSchema,
+} from '@remnant/shared'
 
-export interface DeliveryService {
-  id: IdType
-  names: LanguageString
-  priority: number
-  color: string
-  type: 'novaposhta' | 'selfpickup'
-  removed: boolean
-  createdAt: Date
-  updatedAt: Date
+export type DeliveryServiceDB = z.infer<typeof deliveryServiceDBSchema>
+
+export type GetDeliveryServicesPayload = z.output<typeof getDeliveryServicesSchema>
+export function parseGetDeliveryServices(x: unknown): GetDeliveryServicesPayload {
+  return getDeliveryServicesSchema.parse(x)
 }
 
-export interface getDeliveryServicesResult {
-  status: Status
-  code: Code
-  message: Message
-  deliveryServices: DeliveryService[]
-  deliveryServicesCount: number
+export type CreateDeliveryServicesPayload = z.output<typeof createDeliveryServiceSchema>
+export function parseCreateDeliveryServices(x: unknown): CreateDeliveryServicesPayload {
+  return createDeliveryServiceSchema.parse(x)
 }
 
-export interface getDeliveryServicesFilters {
-  names: LanguageString
-  language: SUPPORTED_LANGUAGES_TYPE
-  color: string
-  priority: number
-  createdAt: DateRange
-  updatedAt: DateRange
+export type EditDeliveryServicesPayload = z.output<typeof editDeliveryServiceSchema>
+export function parseEditDeliveryServices(x: unknown): EditDeliveryServicesPayload {
+  return editDeliveryServiceSchema.parse(x)
 }
 
-export interface getDeliveryServicesSorters {
-  names: Sorter
-  color: Sorter
-  priority: Sorter
-  updatedAt: Sorter
-  createdAt: Sorter
+export type RemoveDeliveryServicesPayload = z.output<typeof removeDeliveryServicesSchema>
+export function parseRemoveDeliveryServices(x: unknown): RemoveDeliveryServicesPayload {
+  return removeDeliveryServicesSchema.parse(x)
 }
 
-export interface getDeliveryServicesParams {
-  filters?: Partial<getDeliveryServicesFilters>
-  sorters?: Partial<getDeliveryServicesSorters>
-  pagination?: Partial<Pagination>
+export type GetDeliveryServicesRepoPayload = GetDeliveryServicesPayload
+export interface GetDeliveryServicesRepoResult {
+  items: DeliveryServiceDB[]
+  total: number
+  page: number
+  pageSize: number
 }
 
-export interface createDeliveryServiceResult {
-  status: Status
-  code: Code
-  message: Message
-  deliveryService: DeliveryService
-}
+export type CreateDeliveryServicesRepoPayload = CreateDeliveryServicesPayload
 
-export interface createDeliveryServiceParams {
-  names: LanguageString
-  priority?: number
-  color?: string
-  type: 'novaposhta' | 'selfpickup'
-}
-
-export interface editDeliveryServiceResult {
-  status: Status
-  code: Code
-  message: Message
-  deliveryService: DeliveryService
-}
-
-export interface editDeliveryServiceParams {
-  id: IdType
-  names: LanguageString
-  priority?: number
-  color?: string
-}
-
-export interface removeDeliveryServicesResult {
-  status: Status
-  code: Code
-  message: Message
-}
-
-export interface removeDeliveryServicesParams {
-  ids: IdType[]
-}
+export type EditDeliveryServicesRepoPayload = EditDeliveryServicesPayload

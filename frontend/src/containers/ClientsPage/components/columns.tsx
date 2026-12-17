@@ -1,28 +1,37 @@
+import type { ClientDTO } from '@remnant/shared'
+import type { Column } from '@tanstack/react-table'
+import { createColumnHelper } from '@tanstack/react-table'
 import {
   ArrowDown,
   ArrowUp,
   ChevronsUpDown,
   Copy,
+  CreditCard,
   Pencil,
   Trash,
 } from 'lucide-react'
 import { useMemo } from 'react'
-import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
 
 import { TableActionDropdown } from '@/components'
 import { Badge, Button, Checkbox } from '@/components/ui'
-import { useClientContext } from '@/contexts'
 import { formatDate } from '@/utils/helpers'
+import { useLocale } from '@/utils/hooks'
+import { useClientContext } from '../context'
 
 const sortIcons = { asc: ArrowUp, desc: ArrowDown }
+const columnHelper = createColumnHelper<ClientDTO>()
+type ClientSocial = NonNullable<ClientDTO['socials']>[number]
 
 export function useColumns() {
-  const { t, i18n } = useTranslation()
+  const { t, language } = useLocale()
   const { isLoading, openModal, removeClient } = useClientContext()
+  const navigate = useNavigate()
 
   const columns = useMemo(() => {
-    function sortHeader(column, label) {
-      const Icon = sortIcons[column.getIsSorted() || undefined] || ChevronsUpDown
+    function sortHeader(column: Column<ClientDTO>, label: string) {
+      const sorted = column.getIsSorted()
+      const Icon = sorted ? sortIcons[sorted] : ChevronsUpDown
 
       return (
         <Button
@@ -38,7 +47,7 @@ export function useColumns() {
     }
 
     function selectColumn() {
-      return ({
+      return columnHelper.display({
         id: 'select',
         size: 35,
         meta: { title: t('component.columnMenu.columns.select') },
@@ -70,7 +79,7 @@ export function useColumns() {
     }
 
     function actionColumn() {
-      return ({
+      return columnHelper.display({
         id: 'action',
         size: 85,
         meta: {
@@ -82,10 +91,16 @@ export function useColumns() {
 
           const actions = [
             {
-              permission: 'client.copy',
-              onClick: () => navigator.clipboard.writeText(item.id),
+              permission: 'other.admin',
+              onClick: async () => navigator.clipboard.writeText(item.id),
               label: t('table.copy'),
               icon: <Copy className="h-4 w-4" />,
+            },
+            {
+              permission: 'client.page',
+              onClick: () => void navigate(`/clients/view/${item.seq}`),
+              label: t('page.clients.table.pay'),
+              icon: <CreditCard className="h-4 w-4" />,
             },
             {
               permission: 'client.edit',
@@ -94,11 +109,12 @@ export function useColumns() {
               icon: <Pencil className="h-4 w-4" />,
             },
             {
-              permission: 'client.delete',
+              permission: 'client.remove',
               onClick: () => removeClient({ ids: [item.id] }),
               label: t('table.delete'),
               icon: <Trash className="h-4 w-4" />,
               isDestructive: true,
+              isConfirm: true,
             },
           ]
 
@@ -109,7 +125,7 @@ export function useColumns() {
 
     return [
       selectColumn(),
-      {
+      columnHelper.accessor(row => `${row.name} ${row.middleName || ''} ${row.lastName || ''}`.trim(), {
         id: 'name',
         size: 150,
         meta: {
@@ -122,11 +138,57 @@ export function useColumns() {
           defaultVisible: true,
         },
         header: ({ column }) => sortHeader(column, t('page.clients.table.name')),
-        accessorFn: row => `${row.name} ${row.middleName || ''} ${row.lastName || ''}`.trim(),
-      },
-      {
+      }),
+      columnHelper.display({
+        id: 'debt',
+        size: 140,
+        meta: {
+          title: t('page.clients.table.debt'),
+          defaultVisible: true,
+        },
+        header: t('page.clients.table.debt'),
+        cell: ({ row }) => {
+          const remaining = (row.original.debts ?? []).filter(item => item.amount > 0)
+          if (remaining.length === 0)
+            return <span className="text-muted-foreground">0</span>
+
+          return (
+            <div className="flex flex-col gap-1">
+              {remaining.map(item => (
+                <Badge key={item.currency.id} variant="destructive">
+                  {`${item.amount} ${item.currency.symbols[language] || ''}`.trim()}
+                </Badge>
+              ))}
+            </div>
+          )
+        },
+      }),
+      columnHelper.display({
+        id: 'balance',
+        size: 160,
+        meta: {
+          title: t('page.clients.table.credit'),
+          defaultVisible: true,
+        },
+        header: t('page.clients.table.credit'),
+        cell: ({ row }) => {
+          const credits = (row.original.balances ?? []).filter(item => item.amount < 0)
+          if (credits.length === 0)
+            return <span className="text-muted-foreground">0</span>
+
+          return (
+            <div className="flex flex-col gap-1">
+              {credits.map(item => (
+                <Badge key={item.currency.id} variant="success">
+                  {`${Math.abs(item.amount)} ${item.currency.symbols[language] || ''}`.trim()}
+                </Badge>
+              ))}
+            </div>
+          )
+        },
+      }),
+      columnHelper.accessor('phones', {
         id: 'phones',
-        accessorKey: 'phones',
         meta: {
           title: t('page.clients.table.phones'),
           batchEdit: true,
@@ -136,18 +198,17 @@ export function useColumns() {
           sortable: true,
         },
         header: t('page.clients.table.phones'),
-        cell: ({ row }) => {
-          const phones = row.original.phones || []
+        cell: ({ getValue, row }) => {
+          const phones = getValue() ?? []
           return (
             <div className="flex flex-wrap gap-2">
-              {phones.map(phone => <Badge key={`${row.original.id}-${phone}-${Math.random()}`} variant="outline">{phone}</Badge>)}
+              {phones.map(phone => <Badge key={`${row.original.id}-phone-${phone}`} variant="outline">{phone}</Badge>)}
             </div>
           )
         },
-      },
-      {
+      }),
+      columnHelper.accessor('emails', {
         id: 'emails',
-        accessorKey: 'emails',
         meta: {
           title: t('page.clients.table.emails'),
           batchEdit: true,
@@ -157,18 +218,61 @@ export function useColumns() {
           sortable: true,
         },
         header: t('page.clients.table.emails'),
-        cell: ({ row }) => {
-          const emails = row.original.emails || []
+        cell: ({ getValue, row }) => {
+          const emails = getValue() ?? []
           return (
             <div className="flex flex-wrap gap-2">
-              {emails.map(email => <Badge key={`${row.original.id}-${email}-${Math.random()}`} variant="outline">{email}</Badge>)}
+              {emails.map(email => <Badge key={`${row.original.id}-email-${email}`} variant="outline">{email}</Badge>)}
             </div>
           )
         },
-      },
-      {
+      }),
+      columnHelper.accessor('socials', {
+        id: 'socials',
+        meta: {
+          title: t('page.clients.table.socials'),
+          batchEdit: true,
+          batchEditType: 'textMultiLanguage',
+          filterable: true,
+          filterType: 'text',
+          sortable: true,
+        },
+        header: t('page.clients.table.socials'),
+        cell: ({ getValue, row }) => {
+          const socials = getValue() ?? []
+          return (
+            <div className="flex flex-wrap gap-2">
+              {socials.map((social: ClientSocial) => (
+                <Badge key={`${row.original.id}-social-${social.type}-${social.value}`} variant="outline">
+                  {`${t(`socials.type.${social.type}`)}: ${social.value}`}
+                </Badge>
+              ))}
+            </div>
+          )
+        },
+      }),
+      columnHelper.accessor('country', {
+        id: 'country',
+        meta: {
+          title: t('page.clients.table.country'),
+          batchEdit: true,
+          batchEditType: 'textMultiLanguage',
+          filterable: true,
+          filterType: 'text',
+          sortable: true,
+        },
+        header: t('page.clients.table.country'),
+        cell: ({ getValue }) => {
+          const country = getValue()
+          if (!country)
+            return null
+          return (
+            <Badge variant="outline">{country}</Badge>
+          )
+        },
+      }),
+      columnHelper.accessor('createdAt', {
         id: 'createdAt',
-        accessorKey: 'createdAt',
         meta: {
           title: t('table.createdAt'),
           filterable: true,
@@ -176,11 +280,10 @@ export function useColumns() {
           sortable: true,
         },
         header: ({ column }) => sortHeader(column, t('table.createdAt')),
-        cell: ({ row }) => formatDate(row.getValue('createdAt'), 'MMMM dd, yyyy', i18n.language),
-      },
-      {
+        cell: ({ getValue }) => formatDate(getValue(), 'dd.MM.yyyy HH:mm', language),
+      }),
+      columnHelper.accessor('updatedAt', {
         id: 'updatedAt',
-        accessorKey: 'updatedAt',
         meta: {
           title: t('table.updatedAt'),
           filterable: true,
@@ -188,10 +291,10 @@ export function useColumns() {
           sortable: true,
         },
         header: ({ column }) => sortHeader(column, t('table.updatedAt')),
-        cell: ({ row }) => formatDate(row.getValue('updatedAt'), 'MMMM dd, yyyy', i18n.language),
-      },
+        cell: ({ getValue }) => formatDate(getValue(), 'dd.MM.yyyy HH:mm', language),
+      }),
       actionColumn(),
     ]
-  }, [i18n.language])
+  }, [language, isLoading, navigate, openModal, removeClient, t])
   return columns
 }

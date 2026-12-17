@@ -1,11 +1,11 @@
-import type { ColumnSort } from '@tanstack/react-table'
+import type { ColumnSort, Row } from '@tanstack/react-table'
 import { flexRender, getCoreRowModel, getExpandedRowModel, useReactTable } from '@tanstack/react-table'
 import { Package } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ColumnVisibilityMenu } from '@/components'
-import { Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui'
+import { Skeleton, Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui'
 
 import { useDebounceCallback } from '@/utils/hooks'
 import { cn } from '@/utils/lib/utils'
@@ -15,15 +15,22 @@ import { ProductSelectedTotal } from './product-selected-total'
 interface ProductSelectedTableProps {
   products: any[]
   removeProduct: (product: any) => void
-  changeProduct: (options: { productId: string, field: string, value: any }) => void
+  changeProduct: (options: { productId: string, field: any, value: any }) => void
   isReceiving?: boolean
   isSelectedPrice?: boolean
   isDiscount?: boolean
+  isQuantity?: boolean
+  isInboundCost?: boolean
   disabled?: boolean
   isLoading?: boolean
   className?: string
   includeTotal?: boolean
   includeFooterTotal?: boolean
+  isProfit?: boolean
+  tableId?: string
+  removable?: boolean
+  showHeader?: boolean
+  showColumnVisibility?: boolean
 }
 
 export function ProductSelectedTable(
@@ -36,9 +43,16 @@ export function ProductSelectedTable(
     isReceiving = false,
     isSelectedPrice = false,
     isDiscount = false,
+    isQuantity = false,
+    isInboundCost = false,
     disabled = false,
     includeTotal = false,
     includeFooterTotal = false,
+    isProfit = false,
+    tableId = 'selected-products-component',
+    removable = true,
+    showHeader = true,
+    showColumnVisibility = true,
   }: ProductSelectedTableProps,
 ) {
   const { t } = useTranslation()
@@ -50,7 +64,7 @@ export function ProductSelectedTable(
     changeProduct?.({ productId, field, value })
   }, 500)
 
-  function handleChange({ productId, field, value, isDebounced = false }: { productId: string, field: string, value: number, isDebounced?: boolean }) {
+  function handleChange({ productId, field, value, isDebounced = false }: { productId: string, field: string, value: string | number | string[], isDebounced?: boolean }) {
     if (isDebounced) {
       debouncedUpdate({ productId, field, value })
     }
@@ -63,10 +77,14 @@ export function ProductSelectedTable(
     removeProduct,
     isReceiving,
     isSelectedPrice,
+    isQuantity,
+    isInboundCost,
     disabled,
     handleChange,
     isDiscount,
     includeTotal,
+    isProfit,
+    removable,
   })
 
   const table = useReactTable({
@@ -115,7 +133,7 @@ export function ProductSelectedTable(
     ))
   }
 
-  const renderRow = row => (
+  const renderRow = (row: Row<any>) => (
     <Fragment key={row.id}>
       <TableRow
         data-state={row.getIsSelected() && 'selected'}
@@ -151,23 +169,62 @@ export function ProductSelectedTable(
     )
   }
 
+  const renderTableFooter = () => {
+    const footerGroups = table.getFooterGroups()
+
+    const hasContent = footerGroups.some(group =>
+      group.headers.some((header) => {
+        const def = header.column.columnDef.footer
+        return !!def
+      }),
+    )
+
+    if (!hasContent)
+      return null
+
+    return footerGroups.map(footerGroup => (
+      <TableRow key={footerGroup.id}>
+        {footerGroup.headers.map(footerHeader => (
+          <TableCell
+            key={footerHeader.id}
+            className={`font-semibold max-w-[${footerHeader.column.columnDef.size}px] text-right align-top`}
+          >
+            {flexRender(
+              footerHeader.column.columnDef.footer,
+              footerHeader.getContext(),
+            )}
+          </TableCell>
+        ))}
+      </TableRow>
+    ))
+  }
+
   return (
     <div className={cn('', className)}>
-      <div className="flex justify-between items-center max-md:flex-col gap-2 py-2">
-        <h3 className="text-lg font-medium flex items-center gap-2">
-          <Package className="size-5" />
-          <p className="text-lg font-medium">{t('component.productTable.table.selectedProducts', { count: products.reduce((acc, product) => acc + product.quantity, 0) })}</p>
-        </h3>
-        <ColumnVisibilityMenu
-          table={table}
-          tableId="selected-products-component"
-          className="min-w-[100%] sm:min-w-[100px]"
-        />
-      </div>
+      {(showHeader || showColumnVisibility) && (
+        <div className="flex justify-between items-center max-md:flex-col gap-2 py-2">
+          {showHeader
+            ? (
+                <h3 className="flex items-center gap-2 text-lg font-bold">
+                  <Package className="size-5" />
+                  <span>{t('component.productTable.table.selectedProducts', { count: products.reduce((acc, product) => acc + product.lineQuantity, 0) })}</span>
+                </h3>
+              )
+            : <div />}
+          {showColumnVisibility && (
+            <ColumnVisibilityMenu
+              table={table}
+              tableId={tableId}
+              className="min-w-full sm:min-w-[100px]"
+            />
+          )}
+        </div>
+      )}
       <div className="border rounded-sm">
         <Table>
           <TableHeader>{renderTableHeader()}</TableHeader>
           <TableBody>{renderTableBody()}</TableBody>
+          <TableFooter>{renderTableFooter()}</TableFooter>
         </Table>
       </div>
       {includeFooterTotal && <ProductSelectedTotal products={products} />}

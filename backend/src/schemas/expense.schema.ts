@@ -1,59 +1,101 @@
-import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi'
+import { idSchema, idSchemaOptional, languageStringSchema, minorSchema, numberFromStringSchema } from '@remnant/shared'
 import { z } from 'zod'
-import { dateRangeSchema, idSchema, numberFromStringSchema, paginationSchema, sorterParamsSchema } from './common'
 
-extendZodWithOpenApi(z)
-
-export const getExpensesSchema = z.object({
-  filters: z.object({
-    ids: z.array(idSchema).optional(),
-    amount: numberFromStringSchema.optional(),
-    currency: idSchema.optional(),
-    cashregister: idSchema.optional(),
-    cashregisterAccount: idSchema.optional(),
-    category: idSchema.optional(),
-    sourceModel: z.string().trim().optional(),
-    sourceId: idSchema.optional(),
-    type: z.string().trim().optional(),
-    createdAt: dateRangeSchema.optional(),
-    updatedAt: dateRangeSchema.optional(),
-  }).optional().default({}),
-  sorters: z.object({
-    amount: sorterParamsSchema.optional(),
-    currency: sorterParamsSchema.optional(),
-    cashregister: sorterParamsSchema.optional(),
-    cashregisterAccount: sorterParamsSchema.optional(),
-    category: sorterParamsSchema.optional(),
-    sourceModel: sorterParamsSchema.optional(),
-    sourceId: sorterParamsSchema.optional(),
-    type: sorterParamsSchema.optional(),
-    updatedAt: sorterParamsSchema.optional(),
-    createdAt: sorterParamsSchema.optional(),
-  }).optional().default({}),
-  pagination: paginationSchema.optional().default({}),
-})
-
-export const createExpenseSchema = z.object({
-  amount: numberFromStringSchema,
-  currency: idSchema,
-  cashregister: idSchema,
-  cashregisterAccount: idSchema,
-  categories: z.array(idSchema),
+export const expenseDBSchema = z.object({
+  _id: idSchema,
+  seq: numberFromStringSchema,
+  minorAmount: minorSchema,
+  currencyId: idSchema,
+  cashregisterId: idSchema,
+  cashregisterAccountId: idSchema,
+  categoryIds: z.array(idSchema),
+  sourceModel: z.enum(['manual', 'cashregister', 'cashregisterAccount', 'order', 'expense', 'procurement']),
+  sourceId: idSchema,
   type: z.string().trim(),
   comment: z.string().optional(),
+  files: z.array(z.object({
+    path: z.string(),
+    filename: z.string(),
+    name: z.string(),
+    type: z.string(),
+  })).optional().default([]),
+  createdBy: idSchema,
+  removedBy: idSchema,
+  removed: z.boolean().default(false),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
 })
 
-export const editExpenseSchema = z.object({
+export const expenseDBPopulatedSchema = expenseDBSchema.omit({
+  _id: true,
+  currencyId: true,
+  cashregisterId: true,
+  cashregisterAccountId: true,
+  categoryIds: true,
+}).extend({
   id: idSchema,
-  amount: numberFromStringSchema,
-  currency: idSchema,
-  cashregister: idSchema,
-  cashregisterAccount: idSchema,
-  categories: z.array(idSchema),
-  type: z.string().trim(),
-  comment: z.string().optional(),
+  currency: z.object({
+    id: idSchema,
+    names: languageStringSchema,
+    symbols: languageStringSchema,
+    scale: z.number(),
+  }),
+  cashregister: z.object({
+    id: idSchema,
+    names: languageStringSchema,
+    priority: z.number().optional(),
+    active: z.boolean().optional(),
+  }),
+  cashregisterAccount: z.object({
+    id: idSchema,
+    names: languageStringSchema,
+    priority: z.number().optional(),
+    active: z.boolean().optional(),
+  }),
+  categories: z.array(z.object({
+    id: idSchema,
+    names: languageStringSchema,
+  })),
+  sourceModel: z.enum(['manual', 'cashregister', 'cashregisterAccount', 'order', 'expense', 'procurement']).optional(),
+  sourceId: idSchemaOptional,
+  createdBy: idSchemaOptional,
+  removedBy: idSchemaOptional,
+  removed: z.boolean().optional(),
 })
 
-export const removeExpensesSchema = z.object({
-  ids: z.array(idSchema).min(1),
+export const createExpenseRepoSchema = z.object({
+  minorAmount: minorSchema,
+  currencyId: idSchema,
+  cashregisterId: idSchema,
+  cashregisterAccountId: idSchema,
+  categoryIds: z.array(idSchema),
+  sourceModel: z.enum(['manual', 'cashregister', 'cashregisterAccount', 'order', 'expense', 'procurement']).optional(),
+  sourceId: idSchemaOptional,
+  type: z.string().trim(),
+  comment: z.string().optional(),
+  files: z.array(z.object({
+    path: z.string(),
+    filename: z.string(),
+    name: z.string(),
+    type: z.string(),
+  })).optional().default([]),
+  createdBy: idSchemaOptional,
+})
+
+export const editExpenseRepoSchema = z.object({
+  minorAmount: minorSchema.optional(),
+  currencyId: idSchemaOptional,
+  cashregisterId: idSchemaOptional,
+  cashregisterAccountId: idSchemaOptional,
+  categoryIds: z.array(idSchema).optional(),
+  sourceModel: z.enum(['manual', 'cashregister', 'cashregisterAccount', 'order', 'expense', 'procurement']).optional(),
+  sourceId: idSchemaOptional,
+  type: z.string().trim().optional(),
+  comment: z.string().optional(),
+  files: z.array(z.object({
+    path: z.string(),
+    filename: z.string(),
+    name: z.string(),
+    type: z.string(),
+  })).optional(),
 })
