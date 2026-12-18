@@ -214,7 +214,9 @@ export function parseProductProperties(
 
   const result: Array<{ _id: string, value: unknown }> = []
   for (const [id, { values, isMultiSelect }] of map.entries()) {
-    result.push({ _id: id, value: mergeValues(values, isMultiSelect) })
+    const value = mergeValues(values, isMultiSelect)
+    if (value != null)
+      result.push({ _id: id, value })
   }
   return result
 }

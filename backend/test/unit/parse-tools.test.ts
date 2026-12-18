@@ -39,4 +39,12 @@ describe('parseProductProperties', () => {
     })
     expect(rows).toEqual([{ _id: UUID, value: UUID2 }])
   })
+
+  it('omits empty single-value properties instead of storing null', () => {
+    const rows = parseProductProperties({
+      [`Color (${UUID})`]: '',
+      [`Size (${UUID2})`]: '   ',
+    })
+    expect(rows).toEqual([])
+  })
 })

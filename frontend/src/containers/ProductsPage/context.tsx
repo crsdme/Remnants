@@ -457,6 +457,7 @@ function getProductFormDefaults(
   { currencies, units, productPropertyGroups }: ProductFormDefaultsDeps,
 ): ProductFormValues {
   if (product) {
+    const propertyDefaults = getPropertiesDefaultValues(product.productPropertiesGroup.id, productPropertyGroups)
     return {
       names: { ...product.names },
       categories: product.categories.map((category: { id: string }) => category.id),
@@ -465,8 +466,11 @@ function getProductFormDefaults(
       purchasePrice: product.purchasePrice || 0,
       purchaseCurrency: product.purchaseCurrency?.id || '',
       productProperties: product.productProperties.reduce(
-        (acc, property) => ({ ...acc, [`${property.id}`]: property.value }),
-        {} as Record<string, unknown>,
+        (acc, property) => ({
+          ...acc,
+          [`${property.id}`]: property.value ?? propertyDefaults[property.id] ?? '',
+        }),
+        { ...propertyDefaults } as Record<string, unknown>,
       ),
       productPropertiesGroup: product.productPropertiesGroup.id,
       images: product.images.map(image => ({
