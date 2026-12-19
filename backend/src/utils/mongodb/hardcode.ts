@@ -46,6 +46,7 @@ const CONFIGS = {
       '26ca24bb-6848-4c66-a617-acbd17dc9cdf': 1100,
       '12d692e1-c3f4-4568-98fe-f8957d3169b6': 567,
       '08313e23-0f36-4248-874e-21867e19e3a4': 1324,
+      'd0cbfbe6-df03-44b9-9110-e1206213e0c9': 1353,
     },
     propertyIds: {
       LENGTH: 'efcc3c51-a146-4975-bc5b-196745f76891',
