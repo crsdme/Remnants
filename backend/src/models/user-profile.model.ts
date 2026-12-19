@@ -55,7 +55,6 @@ const UserProfileSchema: Schema = new Schema(
       type: String,
       ref: 'User',
       required: true,
-      unique: true,
     },
     hiredAt: {
       type: Date,
