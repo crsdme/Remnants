@@ -26,7 +26,7 @@ function generateAccessToken(data: TokenPayload) {
 export async function login(payload: LoginPayload): Promise<LoginResponse> {
   const { login, password } = payload
 
-  const user = await UserRepository.findOne({ login })
+  const user = await UserRepository.findOne({ login, removed: false, active: true })
 
   if (!user) {
     throw new HttpError(400, 'User not found', 'INVALID_CREDENTIALS')
@@ -77,7 +77,7 @@ export async function refresh(payload: RefreshPayload): Promise<RefreshResponse>
   const userData = jwt.verify(payload.refreshToken, JWT_SECRET) as TokenPayload
 
   const user = await UserRepository.findById(userData.id)
-  if (!user) {
+  if (!user || !user.active) {
     throw new HttpError(403, 'User not found', 'INVALID_CREDENTIALS')
   }
 
