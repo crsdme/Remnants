@@ -598,6 +598,7 @@ export function getInvoiceProductPrice(
 
     if (
       colorCategoryIds.includes(colorCategories.BLONDE)
+      || colorCategoryIds.includes(colorCategories.NATURAL_BLONDE)
       || colorCategoryIds.includes(colorCategories.PLATIN)
       || colorCategoryIds.includes(colorCategories.OMBRE)
       || colorCategoryIds.includes(colorCategories.BALAYAGE)
