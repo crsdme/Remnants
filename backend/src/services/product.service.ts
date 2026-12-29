@@ -69,7 +69,6 @@ const PRODUCT_AUDIT_OMIT = ['barcodeIds', 'quantityIds', 'stockStatusId', 'lastS
 
 export async function get({ payload, user }: { payload: GetProductsPayload, user?: AuthUser }): Promise<GetProductsResponse> {
   const hasPurchasePricePermission = await UserService.checkPermission('product.purchasePrice', user?.id)
-  const { items, total, page, pageSize } = await ProductRepository.list({ ...payload, hasPurchasePricePermission })
 
   // Products themselves are never scoped by warehouse access.
   // Only stock counts are masked when the user lacks viewStock on a warehouse.
@@ -78,6 +77,15 @@ export async function get({ payload, user }: { payload: GetProductsPayload, user
     const access = await UserAccessRepo.getScopesByUserId(user.id)
     viewStockWarehouseIds = getEntityIdsWithCapabilityForUser(access, 'warehouses', 'viewStock', user)
   }
+
+  const selectedWarehouse = payload.filters?.selectedWarehouse
+  const canSortByQuantity = viewStockWarehouseIds == null
+    || (selectedWarehouse !== undefined ? viewStockWarehouseIds.includes(selectedWarehouse) : viewStockWarehouseIds.length > 0)
+  const repoPayload = !canSortByQuantity && payload.sorters?.quantity != null
+    ? { ...payload, sorters: { ...payload.sorters, quantity: undefined } }
+    : payload
+
+  const { items, total, page, pageSize } = await ProductRepository.list({ ...repoPayload, hasPurchasePricePermission })
 
   const statuses = await ProductStockStatusService.listActiveStatuses()
 

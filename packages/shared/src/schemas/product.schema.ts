@@ -147,7 +147,7 @@ export const getProductSchema = z.object({
     purchaseCurrency: sorterParamsSchema.optional(),
     productPropertiesGroup: sorterParamsSchema.optional(),
     productProperties: sorterParamsSchema.optional(),
-    warehouseStock: sorterParamsSchema.optional(),
+    quantity: sorterParamsSchema.optional(),
     updatedAt: sorterParamsSchema.optional(),
     createdAt: sorterParamsSchema.optional(),
   }).optional().default({}),

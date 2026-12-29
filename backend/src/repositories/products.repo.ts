@@ -133,9 +133,11 @@ export async function list(payload: GetProductsRepoPayload): Promise<GetProducts
 
   const sorters = payload.sorters ?? {}
   const namesSort = sorters.names
+  const quantitySort = sorters.quantity
 
   // UI shows names[language] || names.en — sort the same way, not the whole Map object
   const nameSortDir = namesSort == null ? null : (namesSort === 'desc' ? -1 : 1)
+  const quantitySortDir = quantitySort == null ? null : (quantitySort === 'desc' ? -1 : 1)
 
   const mappedSorters = {
     ...(sorters.seq != null ? { seq: sorters.seq } : {}),
@@ -165,6 +167,28 @@ export async function list(payload: GetProductsRepoPayload): Promise<GetProducts
         },
       },
       { $sort: { _sortName: nameSortDir, _id: 1 } },
+    )
+  }
+  else if (quantitySortDir != null) {
+    matchAndSort.push(
+      {
+        $lookup: {
+          from: 'stock-lots',
+          localField: '_id',
+          foreignField: 'productId',
+          pipeline: [
+            ...(selectedWarehouse !== undefined ? [{ $match: { warehouseId: selectedWarehouse } }] : []),
+            { $group: { _id: null, count: { $sum: '$remainingCount' } } },
+          ],
+          as: '_qtySort',
+        },
+      },
+      {
+        $addFields: {
+          _sortQuantity: { $ifNull: [{ $arrayElemAt: ['$_qtySort.count', 0] }, 0] },
+        },
+      },
+      { $sort: { _sortQuantity: quantitySortDir, _id: 1 } },
     )
   }
   else {
